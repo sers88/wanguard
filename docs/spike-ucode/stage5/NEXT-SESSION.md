@@ -62,7 +62,7 @@ tests/mock/run-tests.sh (67), stage3/apply-parity.sh (165),
 stage4/cli-parity.sh (639).
 
 Лаба: подъём командами из stage5/LAB.md (PowerShell; apk.static в
-`C:\Users\sersb\AppData\Local\Temp\opencode\apk.static`), затем
+`C:\Users\<user>\AppData\Local\Temp\opencode\apk.static`), затем
 `docker exec wanguard-lab sh /repo/docs/spike-ucode/lab/C?…sh`.
 Гашение:
 `docker rm -f wanguard-lab wanguard-lab-net; docker network rm wanA wanB wanC`.

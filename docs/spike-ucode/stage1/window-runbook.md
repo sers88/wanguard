@@ -53,20 +53,20 @@ main-default, LAN, dnsmasq, SSH; неmarked-клиенты остаются в m
 - [ ] Спайк-апк + манифест собраны заново и закинуты на роутер в `/tmp/`
       (команды печатает make-manifest.sh; скрипты — LF, проверено);
       **перед окном пересобрать**, если репо менялся с последней сборки
-- [ ] Владелец подтвердил группу дрели (**`freedom`**, не rostelecom: у
-      rostelecom-группы ~15 членов) и время окна: члены freedom-группы
-      ~2 мин/цикл живут на rostelecom (CGNAT), #24-flush делает переезд чистым
+- [ ] Владелец подтвердил группу дрели (`wan1`, direct-группа с живым
+      backup`wan2`) и время окна: члены группы ~2 мин/цикл живут на
+      backup-ноге, #24-flush делает переезд чистым
 
 ## Фаза A — baseline и savepoint (~5 мин)
 
 ```sh
-ssh root@192.168.88.1
+ssh root@192.168.1.1
 # батарея 5/5 с клиента: telegram 302 / example.com 200 /
-# nslookup 192.168.88.1 / SSH / nslookup ya.ru 8.8.8.8
+# nslookup 192.168.1.1 / SSH / nslookup example.org 8.8.8.8
 wanguard wanstatus                 # ГЕЙТ A1: ANCHORS 3/3, группы на home
 wanguard list | tail -1            # ГЕЙТ A2: nft: in-sync
 logread | grep wanguard-wand | tail -5    # тишина (нет событий)
-uci -q get wanguard.freedom.iface         # = wan_home (steady state)
+uci -q get wanguard.wan1.iface            # = wan_home (steady state)
 sh /tmp/make-savepoint.sh          # снейпшот + rollback.sh + apk с фида
 ls -la /root/rollback/<ts>/        # usr-bin-wanguard, config.wanguard,
                                    # wanguard-1.0.4-*.apk, rollback.sh — всё на месте
@@ -136,18 +136,18 @@ wanguard wanstatus | head -8               # ANCHORS 3/3
 ## Фаза F — учения failover/failback ×5 (~20 мин)
 
 ```sh
-sh /tmp/drill.sh freedom 5
+sh /tmp/drill.sh wan1 5
 ```
 
 Смешанный режим (решение владельца): циклы 1–2 — **nft-дренаж** (отдельная
 таблица `drill_drain` режет ТОЛЬКО собственные curl-пробы роутера к IP якорей
-через pptp-freedom — клиентский трафик через output-hook не ходит вообще),
+через WAN-девайс дрели — клиентский трафик через output-hook не ходит вообще),
 циклы 3–5 — **force-крючок #6**. После каждого переключения скрипт спрашивает
 батарею 5/5. Ctrl-C в любой момент = cleanup + само-возврат вотчдогом (~2 мин).
 
-Ожидаемая картина цикла: `down:freedom` (~30 с) → `failover:freedom>rostelecom`
-(UCI + applied + flush-событие в логе) → батарея → `up:freedom` (~60 с) →
-`failback:freedom>freedom` → батарея.
+Ожидаемая картина цикла: `down:wan1` (~30 с) → `failover:wan1>wan2`
+(UCI + applied + flush-событие в логе) → батарея → `up:wan1` (~60 с) →
+`failback:wan1>wan1` → батарея.
 
 **ГЕЙТ F:** 5/5 зелёных, финальный блок скрипта чистый (state=up, iface=home,
 device как до дрели, нет force-файлов и drill_drain).

@@ -31,7 +31,7 @@
 1. **Окно на роутере** по `stage3/window-runbook.md`:
    фаза 0 (манифест + apk + кит на роутер) → A savepoint на 1.0.6 →
    B sha256 → C установка + гейты C1–C5 → D репетиция отката →
-   E тихие тики → F drill `freedom 3` с applied→in-sync на каждом флипе →
+   E тихие тики → F drill `wan1 3` с applied→in-sync на каждом флипе →
    G soak ~24 ч.
 2. После soak: merge `spike/ucode` → main → тег **v1.0.7** → CI → фид →
    на роутере `apk del wanguard-ucode && apk update && apk add
@@ -44,7 +44,7 @@
 Паритет-гейт: `docker run --rm -v <repo>:/repo:ro openwrt/rootfs:x86_64-25.12.5
 sh /repo/docs/spike-ucode/stage3/apply-parity.sh`. Лаба: сети wanA/wanB/wanC +
 якорь + `lab/setup.sh` (блок PowerShell в stage2/NEXT-SESSION.md; apk.static в
-`C:\Users\sersb\AppData\Local\Temp\opencode\apk.static`), затем C1..C6 через
+`C:\Users\<user>\AppData\Local\Temp\opencode\apk.static`), затем C1..C6 через
 `docker exec wanguard-lab sh /repo/docs/spike-ucode/lab/C?….sh`. Сборка
 спайк-пакета: `build-spike.sh /repo /tmp/apk.static 0.0.0-r99 /tmp/out`
 (версия БЕЗ суффиксов — mkpkg строг). Гашение лабы:

@@ -31,7 +31,7 @@
   транспорт фикстуры = реальные neigh-записи ip-full, `nud stale` = 0x2).
 - **Ранбук окна готов**: `stage4/window-runbook.md` (фазы 0/A–G, кит
   этапа 1 без изменений, таймбокс 30 мин; мутационная последовательность
-  add/move/remove на согласованном MAC, drill freedom 3).
+  add/move/remove на согласованном MAC, drill wan1 3).
 
 ## Что дальше (только HITL)
 
@@ -55,7 +55,7 @@ openwrt/rootfs:x86_64-25.12.5 sh /repo/docs/spike-ucode/stage4/cli-parity.sh`
 
 Лаба (PowerShell, WSL-интеграции docker нет — набор команд в
 stage2/NEXT-SESSION.md; apk.static в
-`C:\Users\sersb\AppData\Local\Temp\opencode\apk.static`), затем
+`C:\Users\<user>\AppData\Local\Temp\opencode\apk.static`), затем
 `docker exec wanguard-lab sh /repo/docs/spike-ucode/lab/C?…sh`.
 Гашение лабы:
 `docker rm -f wanguard-lab wanguard-lab-net; docker network rm wanA wanB wanC`.

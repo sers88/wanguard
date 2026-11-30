@@ -23,7 +23,7 @@
 ## Подъём лабы на Windows (если понадобится перегнать батарею)
 
 WSL-интеграции docker нет — команды руками из PowerShell (apk.static уже
-лежит в `C:\Users\sersb\AppData\Local\Temp\opencode\apk.static`):
+лежит в `C:\Users\<user>\AppData\Local\Temp\opencode\apk.static`):
 
 ```powershell
 docker network create --subnet 172.30.10.0/24 wanA
@@ -37,7 +37,7 @@ docker network connect --ip 172.30.30.10 wanC wanguard-lab-net
 # лаба:
 docker run -d --name wanguard-lab --cap-add=NET_ADMIN --network wanA --ip 172.30.10.2 `
   -v "E:\Projects\wanguard-public:/repo:ro" `
-  -v "C:\Users\sersb\AppData\Local\Temp\opencode\apk.static:/tmp/apk.static:ro" `
+  -v "C:\Users\<user>\AppData\Local\Temp\opencode\apk.static:/tmp/apk.static:ro" `
   openwrt/rootfs:x86_64-25.12.5 sleep infinity
 docker network connect --ip 172.30.20.2 wanB wanguard-lab
 docker network connect --ip 172.30.30.2 wanC wanguard-lab
@@ -53,7 +53,7 @@ docker exec wanguard-lab sh /repo/docs/spike-ucode/lab/C1-regress.sh   # и C2..
    apk + манифест + `stage1/make-savepoint.sh` + `stage1/drill.sh`.
 2. Окно по фазам A–G (~30 мин): гейты C1–C3 (включая пробу нативности
    `WANGUARD_SH=/nonexistent wanguard wan-flush`), репетиция отката,
-   drill `freedom 3` с F1–F2 на каждом флипе, безопасные пробы деградации
+   drill `wan1 3` с F1–F2 на каждом флипе, безопасные пробы деградации
    F3–F4 (предупреждение о сеянии реального `<iface>.flush` — в ранбуке).
 3. После soak: merge `spike/ucode` → main → тег `v1.0.6` → CI → на роутере
    `apk del wanguard-ucode && apk update && apk upgrade && apk fix wanguard`

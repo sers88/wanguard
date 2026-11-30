@@ -35,7 +35,7 @@ L2 +UCI / L3 apk / L4 failsafe). Отличие: savepoint снимается с
       `/tmp/stage2/stage1-manifest.txt` (имя файла — наследие кита).
 - [ ] Залить на роутер в `/tmp/`: apk, манифест, `stage1/make-savepoint.sh`,
       `stage1/drill.sh` (команды scp печатает make-manifest.sh).
-- [ ] Владелец подтвердил группу дрели (`freedom`) и время окна.
+- [ ] Владелец подтвердил группу дрели (`wan1`) и время окна.
 
 ## Фаза A — baseline и savepoint (~5 мин)
 
@@ -84,7 +84,7 @@ logread | grep wanguard | tail -10        # ГЕЙТ E: тихо
 ## Фаза F — учения: apply+flush на реальном флипе (~15 мин)
 
 ```sh
-sh /tmp/drill.sh freedom 3    # короткое окно; владелец может продлить до 5
+sh /tmp/drill.sh wan1 3       # короткое окно; владелец может продлить до 5
 ```
 
 Цикл тот же (дренаж/force, батарея после каждого переключения). Гейты #32
@@ -92,7 +92,7 @@ sh /tmp/drill.sh freedom 3    # короткое окно; владелец мо
 
 ```sh
 logread | grep wanguard-wand | tail -3
-#   ГЕЙТ F1: flush:freedom>rostelecom(<ip>) — байт-форма #24, ip = старый egress
+#   ГЕЙТ F1: flush:wan1>wan2(<ip>) — байт-форма #24, ip = старый egress
 ls /tmp/wanguard/*.flush 2>/dev/null
 #   ГЕЙТ F2: пусто — запрос потреблён после apply (протокол #24 закрылся)
 ```
@@ -104,7 +104,7 @@ echo nosuchiface > /tmp/wanguard/x.flush
 wanguard wan-flush; echo rc=$?
 #   ГЕЙТ F3: тишина, rc=0 — нет ни адреса, ни события; файл потреблён
 /etc/init.d/wanguard stop   # ЖИВАЯ НАХОДКА окна 2026-10-26: без паузы
-echo freedom > /tmp/wanguard/freedom.flush   # keepalive гонит wan-flush
+echo wan1 > /tmp/wanguard/wan1.flush   # keepalive гонит wan-flush
 PATH=/usr/bin:/bin wanguard wan-flush; echo rc=$?   # каждые 10 с и может
 #   ГЕЙТ F4: без conntrack в PATH — тишина, rc=0, файл потреблён
 ls /tmp/wanguard/*.flush 2>/dev/null    # пусто
@@ -162,7 +162,7 @@ ls /tmp/wanguard/*.flush 2>/dev/null    # пусто
 
 ## Что считать успехом окна
 
-3/3 реальных цикла с `flush:freedom>rostelecom(<ip>)` в логе и пустым
+3/3 реальных цикла с `flush:wan1>wan2(<ip>)` в логе и пустым
 `*.flush` после apply; деградации (нет адреса / нет conntrack) молчат и
 потребляют файл; md5-манифест зелёный; откат отрепетирован туда-обратно;
 ни одного красного гейта.

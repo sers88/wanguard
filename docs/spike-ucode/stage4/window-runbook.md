@@ -67,12 +67,12 @@ WANGUARD_SH=/nonexistent wanguard apply       # in-sync
 устройстве владельца):
 
 ```sh
-wanguard add aa:bb:cc:dd:ee:f0 freedom window-test   # added ... + applied
-wanguard move aa:bb:cc:dd:ee:f0 rostelecom           # moved ... + applied
+wanguard add aa:bb:cc:dd:ee:f0 wan1 window-test   # added ... + applied
+wanguard move aa:bb:cc:dd:ee:f0 wan2           # moved ... + applied
 wanguard remove aa:bb:cc:dd:ee:f0                    # removed ... + applied
-wanguard backupset freedom rostelecom                # order-строка (если watched)
-wanguard wanset rostelecom wan3 2>/dev/null || true  # только если есть смысл
-wanguard wanauto rostelecom
+wanguard backupset wan1 wan2                # order-строка (если watched)
+wanguard wanset wan2 wan3 2>/dev/null || true  # только если есть смысл
+wanguard wanauto wan2
 ```
 
 - после каждого шага: `list` — строка на месте, `nft: in-sync`;
@@ -80,7 +80,7 @@ wanguard wanauto rostelecom
 
 ## Фаза F — drill failover на реальном флипе (~10 мин)
 
-- stage1/drill.sh freedom 3 (тот же кит, что в этапах 1–3):
+- stage1/drill.sh wan1 3 (тот же кит, что в этапах 1–3):
   3 цикла, на каждом `applied`→`in-sync`, flush-события байт-формы
   `wand: flush:<g>><old>(<ip>)`;
 - батарея владельца ×6 с клиента.

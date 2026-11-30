@@ -14,9 +14,9 @@
 | C | md5-манифест **7/7 OK** (`/usr/bin/wanguard` = `869d9a81…` = stage-4 wand.uc); шебанг `#!/usr/bin/ucode`; **нативность: list/grouplist/devices/wanstatus/apply + wand-tick/wan-flush под `WANGUARD_SH=/nonexistent`**; `apply` = **in-sync** (не applied — ucode видит то же живое состояние); WANGUARD_DEBUG молчит; **list + grouplist BYTE-IDENTICAL** базлайну 1.0.7 (где list был passthrough→sh) | OK |
 | D | rollback.sh → md5 = байты фида (`6595dbde…`) → сервис поднялся, sanity зелёный; **обратно: apk del-then-add (урок №1 этапа 1 — add той же версии NO-OP), md5 7/7, list BYTE-IDENTICAL** | OK |
 | E | wand-tick/wan-flush rc=0; сервис стартован, keepalive тихий | OK |
-| E2 | полный CRUD-цикл нативно: add/move(+already-in-group)/groupadd/groupset(flush-эхо `wand: flush:testgrp>wan(10.15.235.106)`)/wanset(flush `>rostelecom(100.102.56.184)`)/wanauto/remove/groupdel; err-путь backupset (собственный iface → rc=1); **UCI вернулась байт-в-байт** (`1c86de75…` = savepoint), сирот-сетов в nft: 0 | OK |
-| F | drill `freedom 3` = **3/3** (2×nft-дренаж + 1×force); 6 флипов, батарея владельца после каждого; 18 flush-событий байт-формы `wand:flush:<g>><old>(<ip>)`; `.flush` пуст после apply; WANGUARD_DEBUG тихий; cleanup чистый | OK |
-| G | ANCHORS 3/3; wand-лог тихий после drill; list in-sync; md5 на месте; `freedom.iface=freedom` | OK |
+| E2 | полный CRUD-цикл нативно: add/move(+already-in-group)/groupadd/groupset(flush-эхо `wand: flush:testgrp>wan(198.51.100.3)`)/wanset(flush `>wan2(198.51.100.2)`)/wanauto/remove/groupdel; err-путь backupset (собственный iface → rc=1); **UCI вернулась байт-в-байт** (`1c86de75…` = savepoint), сирот-сетов в nft: 0 | OK |
+| F | drill `wan1 3` = **3/3** (2×nft-дренаж + 1×force); 6 флипов, батарея владельца после каждого; 18 flush-событий байт-формы `wand:flush:<g>><old>(<ip>)`; `.flush` пуст после apply; WANGUARD_DEBUG тихий; cleanup чистый | OK |
+| G | ANCHORS 3/3; wand-лог тихий после drill; list in-sync; md5 на месте; `wan1.iface=wan1` | OK |
 
 LuCI-дым (фаза C, владелец): плата Network → WAN Guard рендерится,
 DRIFT-индикатор зелёный, карточки на местах — **rpc file exec парсит

@@ -46,7 +46,7 @@ L2 +UCI / L3 apk / L4 failsafe). Savepoint снимается с роутера 
       ```
 - [ ] Залить на роутер в `/tmp/`: apk, манифест, `stage1/make-savepoint.sh`,
       `stage1/drill.sh` (команды scp печатает make-manifest.sh).
-- [ ] Владелец подтвердил группу дрели (`freedom`) и время окна.
+- [ ] Владелец подтвердил группу дрели (`wan1`) и время окна.
 
 ## Фаза A — baseline и savepoint (~5 мин)
 
@@ -115,7 +115,7 @@ logread | grep wanguard | tail -10        # ГЕЙТ E: тихо (keepalive го
 ## Фаза F — учения: нативный apply на реальном флипе (~10 мин)
 
 ```sh
-sh /tmp/drill.sh freedom 3    # короткое окно; владелец может продлить до 5
+sh /tmp/drill.sh wan1 3    # короткое окно; владелец может продлить до 5
 ```
 
 Цикл тот же (дренаж/force, батарея после каждого переключения). Гейты #33
@@ -127,7 +127,7 @@ wanguard apply   # ГЕЙТ F0: applied (маршрут/правила пере�
 wanguard apply   # ...снова in-sync (идемпотентность на живом состоянии)
 WANGUARD_DEBUG=1 wanguard apply   # тишина: дифф закрыт
 logread | grep wanguard-wand | tail -3
-#   ГЕЙТ F1: flush:freedom>rostelecom(<ip>) — байт-форма #24, ip = старый egress
+#   ГЕЙТ F1: flush:wan1>wan2(<ip>) — байт-форма #24, ip = старый egress
 ls /tmp/wanguard/*.flush 2>/dev/null
 #   ГЕЙТ F2: пусто — запрос потреблён после apply (протокол #24 закрылся)
 ```
@@ -135,8 +135,8 @@ ls /tmp/wanguard/*.flush 2>/dev/null
 Контроль рендера (опционально, один раз на окно):
 
 ```sh
-nft -a list chain inet wanguard marking | grep freedom
-#   тег wg:freedom:mN на месте, handle живой; таблица 400: default dev <новый dev>
+nft -a list chain inet wanguard marking | grep wan1
+#   тег wg:wan1:mN на месте, handle живой; таблица 400: default dev <новый dev>
 ```
 
 Живая проба деградации apply (безопасная, при ОСТАНОВЛЕННОМ сервисе —
@@ -199,6 +199,6 @@ flush-события байт-формы; `.flush` пуст после apply; д
 Нативный гейт (`WANGUARD_SH=/nonexistent wanguard apply` → in-sync) зелёный;
 паритет живого состояния — sh в фазе A и ucode в фазе C оба in-sync на одном
 и том же nft/ip-состоянии, ноль шевелений; 3/3 реальных цикла с applied→in-sync
-после каждого флипа, `flush:freedom>rostelecom(<ip>)` в логе и пустым
+после каждого флипа, `flush:wan1>wan2(<ip>)` в логе и пустым
 `*.flush` после apply; деградация без nft/ip отказала до изменений; md5-манифест
 зелёный; откат отрепетирован туда-обратно; ни одного красного гейта.

@@ -19,8 +19,8 @@
 | C5 | `WANGUARD_DEBUG=1` на устаканенном состоянии | ✓ только `in-sync`, ноль строк батча |
 | D | **репетиция отката**: rollback.sh → md5 7/7 OK vs before-state → sanity → спайк заново → C3–C5 повторно | ✓ обе стороны |
 | E | keepalive-циклы через ucode: tick/apply/flush | ✓ тишина в логе, apply `in-sync` |
-| F | **drill `freedom 3`**: циклы 1–2 nft-дренаж, цикл 3 .force; батарея 5/5 владельца после каждого из 6 переключений | ✓ 3/3 green |
-| F1 | flush-события байт-формы на каждом хопе | ✓ 6/6: `wand:flush:freedom>freedom(217.25.226.49)` / `wand:flush:freedom>rostelecom(100.102.56.184)` — старый egress-IP верен в каждом направлении |
+| F | **drill `wan1 3`**: циклы 1–2 nft-дренаж, цикл 3 .force; батарея 5/5 владельца после каждого из 6 переключений | ✓ 3/3 green |
+| F1 | flush-события байт-формы на каждом хопе | ✓ 6/6: `wand:flush:wan1>wan1(198.51.100.1)` / `wand:flush:wan1>wan2(198.51.100.2)` — старый egress-IP верен в каждом направлении |
 | F2 | `.flush` потреблён после apply | ✓ пусто |
 | F0 | apply на живом флипе | ✓ keepalive сам залогировал `applied` на последнем failback (00:01:25) + `ip route get 1.1.1.1 mark 0x64 table 400` ушёл на backup dev на каждом флипе |
 | F3 | fail-safe: nft/ip вне PATH при остановленном сервисе | ✓ `nft: not found` → `cannot create nft table`, **rc=1, отказ ДО изменений**; после старта — `in-sync` |

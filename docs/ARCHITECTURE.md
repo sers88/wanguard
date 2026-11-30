@@ -474,8 +474,9 @@ Decision history:
   #24-flush → failback; zero-alive fails open to main). Evidence:
   `docs/spike-lb/VERDICT.md` + `docs/spike-lb/DESIGN.md`.
   Implementation: #38 render, #39 tick, #40 LuCI; #41 = this doc + the
-  live rollout window — the CGNAT-contention benefit of Rostelecom is
-  measured THERE, and «no benefit» is a valid outcome (rollback + an
+  live rollout window — whether the contention-prone CGNAT-style upstream
+  adds a real benefit is measured THERE, and «no benefit» is a valid
+  outcome (rollback + an
   addendum here, per spike DESIGN §6). **Live window 2026-10-30: keep
   verdict, rollback never triggered** (distribution ≈ weights, stick
   through apply + weight flips, ifdown/ifup failover → failback clean);
@@ -510,7 +511,7 @@ Model:
   a live member and the dead egress gets the targeted #24 conntrack
   flush; recovery (failback) is automatic; zero-alive keeps the
   declared slots (fail-open to main).
-- Boundaries kept from #27: proxy (mark 300) and wg_moscow are NOT
+- Boundaries kept from #27: proxy (mark 300) and wg_vpn are NOT
   load-balanced; LB rules never touch the main table; only LAN→WAN
   flows of the group's MAC set are affected (same local_v4/no_mark
   guards as direct groups).

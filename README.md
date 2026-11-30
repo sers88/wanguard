@@ -143,6 +143,17 @@ the router must be followed by a tag so the feed matches the box again
 - For the proxy group: mihomo with `redir-port` + TUN (a fw4 zone for TUN is
   mandatory)
 
+## Documentation policy (environment-agnostic)
+
+This project serves users with their own networks and providers — the
+author's setup is not documented here. Docs, runbooks, examples, and test
+fixtures must not contain ISP names, real LAN addresses or hardware
+identifiers, tariffs, or any other facts specific to one installation.
+Document principles, methodology, and generic examples instead
+(placeholder group names like `wan1`/`wan2`, documented-use address
+ranges). Setup-specific notes belong to private operations notes, not to
+this repository.
+
 ## License
 
 [MIT](LICENSE)

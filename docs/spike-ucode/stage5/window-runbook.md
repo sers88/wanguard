@@ -112,11 +112,11 @@ wanguard apply                               # ровно in-sync
 устройстве владельца) — приёмка CLI-выводов LuCI-поверхности:
 
 ```sh
-wanguard add aa:bb:cc:dd:ee:f0 freedom window-test   # added ... + applied
-wanguard move aa:bb:cc:dd:ee:f0 rostelecom           # moved ... + applied
+wanguard add aa:bb:cc:dd:ee:f0 wan1 window-test   # added ... + applied
+wanguard move aa:bb:cc:dd:ee:f0 wan2           # moved ... + applied
 wanguard remove aa:bb:cc:dd:ee:f0                    # removed ... + applied
-wanguard backupset freedom rostelecom                # order-строка
-wanguard wanauto freedom
+wanguard backupset wan1 wan2                # order-строка
+wanguard wanauto wan1
 ```
 
 - после каждого шага: `list` — строка на месте, `nft: in-sync`;
@@ -124,7 +124,7 @@ wanguard wanauto freedom
 
 ## Фаза F — финальный drill (~10 мин)
 
-- stage1/drill.sh freedom 3: failover → failback циклы; на каждом
+- stage1/drill.sh wan1 3: failover → failback циклы; на каждом
   `applied`→`in-sync`, flush-события байт-формы
   `wand: flush:<g>><old>(<ip>)`;
 - **ре-failover — на тест-группе zz без членов** (`groupadd zz <iface>`;
@@ -132,7 +132,7 @@ wanguard wanauto freedom
   failover zz к первому в списке; дренаж того → РЕ-failover к
   следующему; батарея (ноль клиентского трафика); `groupdel zz` —
   живая сирот-чистка (set/table/ip-rule). НЕ сверлить ре-failover
-  прод-группой на wg_moscow — это туннель, не провайдер (вне
+  прод-группой на wg_vpn — это туннель, не провайдер (вне
   failover-схемы, заметки 2026-10-22/24);
 - **полная батарея владельца 5/5** после каждого переключения:
   failover/failback/re-failover/flush/CLI-выводы LuCI.
