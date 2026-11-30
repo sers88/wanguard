@@ -481,6 +481,15 @@ Decision history:
   through apply + weight flips, ifdown/ifup failover → failback clean);
   the CGNAT benefit was NOT measured (owner call — a valid outcome per
   DESIGN §6, measurable in a separate session). **Live since v1.2.0.**
+- 2026-11-30 — the deferred measurement (spike DESIGN §6) was done as a
+  separate session: the member links are independent physical uplinks
+  (separate 1 Gb/s ports), the LB aggregate tracks their sum (~92%) and
+  beats the best single link by ~22% under ~8× per-flow asymmetry; no
+  address-sharing NAT on any leg at measurement time — the original
+  CGNAT-contention premise did not hold, the benefit is plain parallel
+  capacity. Group kept, weights unchanged (owner call; the through-LB
+  confirmation run was skipped for the same reason — the data plane was
+  already proven in the live window above).
 
 Model:
 - `option type 'direct-lb'` + `list member_iface` + `option
