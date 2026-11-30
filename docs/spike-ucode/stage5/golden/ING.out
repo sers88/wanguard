@@ -3,7 +3,7 @@ mac	11:aa:22:bb:33:cc
 name	-
 ip	-
 online	0
-group	rostelecom
+group	wan2
 slot	direct	mark=200	table=401	prio=8101	configured=wan2	live=down
-set	mac_rostelecom	member
-rule	marking	wg:rostelecom:m200	handle=6
+set	mac_wan2	member
+rule	marking	wg:wan2:m200	handle=6

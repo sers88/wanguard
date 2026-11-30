@@ -11,7 +11,7 @@
 # Usage:
 #   sh drill.sh <group> [cycles] [--nft-only|--force-only] [--auto] [--any]
 #
-#   <group>      direct group to drill, e.g. freedom (must sit on wan_home)
+#   <group>      direct group to drill, e.g. wan1 (must sit on wan_home)
 #   [cycles]     how many failover/failback cycles (default 5)
 #   --nft-only   every cycle via the real probe path (nft anchor block)
 #   --force-only every cycle via the .force test hook (#6)

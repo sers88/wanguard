@@ -50,10 +50,10 @@ ucode -e '
 printf("[%-16s][%-20s][%-8s]\n", "NAME", "MAC", "GROUP");
 printf("[%-16s][%-20s][%-8s]\n", "phone-livingroom", "aa:bb:cc:dd:ee:ff", "proxy (??)");
 printf("[%-8s][%-14s][%-12s][%-9s][%-9s][%s]\n", "WAN", "DEVICE", "STATE", "RTT(s)", "ANCHORS", "SINCE");
-printf("[%-10s][%-7s][%-10s][%-5s][%-5s][%-14s][%s]\n", "freedom", "direct", "vpn", "100", "400", "pptp-freedom", "15");
-printf("[%s\t%s\t%s\t%d]\n", "aa:bb:cc:dd:ee:01", "192.168.88.35", "buddy-052", 1);
+printf("[%-10s][%-7s][%-10s][%-5s][%-5s][%-14s][%s]\n", "wan1", "direct", "vpn", "100", "400", "wan1-dev", "15");
+printf("[%s\t%s\t%s\t%d]\n", "aa:bb:cc:dd:ee:01", "192.168.200.35", "desk-phone", 1);
 printf("[%s\t%s\t%s\t%d]\n", "aa:bb:cc:dd:ee:02", "-", "-", 0);
-printf("[%-8s][%-8s][%-8s][%-9s][%-20s][%s]\n", "freedom", "vpn", "vpn", "auto", "*", "2");
+printf("[%-8s][%-8s][%-8s][%-9s][%-20s][%s]\n", "wan1", "vpn", "vpn", "auto", "*", "2");
 '
 
 # ---------- P2 replace/lc vs sh tr ----------
@@ -66,7 +66,7 @@ function sh_tr(raw) { // sh: tr ABCDEF- abcdef: ; tr -d ":."
 printf("%s\n", sh_tr("AA-BB-CC-DD-EE-FF"));
 printf("%s\n", sh_tr("aabb.ccdd.eeff"));
 printf("%s\n", sh_tr("AABBCCDDEEFF"));
-printf("[%s]\n", sh_tr("d8:bb:c1:cc:17:71"));
+printf("[%s]\n", sh_tr("aa:bb:cc:dd:ee:71"));
 printf("[%s]\n", sh_tr("gaa:bb:cc:dd:ee:ff")); // g survives deletion in sh too
 printf("[%s]\n", sh_tr("aabbccddeef"));        // 11 hex
 printf("[%s]\n", sh_tr("aabbccddeeff0"));      // 13 hex
@@ -83,33 +83,33 @@ import * as uci from "uci";
 let c = uci.cursor();
 // named section create (3-arg set) — the migrate_legacy pattern
 c.set("wanguard", "globals", "globals");
-c.set("wanguard", "globals", "no_mark", "192.168.88.1");
-c.set("wanguard", "freedom", "group");
-c.set("wanguard", "freedom", "type", "direct");
-c.set("wanguard", "freedom", "iface", "vpn");
-c.set("wanguard", "m_d8bbc1cc1771", "member");
-c.set("wanguard", "m_d8bbc1cc1771", "name", "tower");
-c.set("wanguard", "m_d8bbc1cc1771", "mac", "d8:bb:c1:cc:17:71");
-c.set("wanguard", "m_d8bbc1cc1771", "group", "freedom");
+c.set("wanguard", "globals", "no_mark", "192.168.200.1");
+c.set("wanguard", "wan1", "group");
+c.set("wanguard", "wan1", "type", "direct");
+c.set("wanguard", "wan1", "iface", "vpn");
+c.set("wanguard", "m_aabbccdde071", "member");
+c.set("wanguard", "m_aabbccdde071", "name", "server-a");
+c.set("wanguard", "m_aabbccdde071", "mac", "aa:bb:cc:dd:ee:71");
+c.set("wanguard", "m_aabbccdde071", "group", "wan1");
 c.save("wanguard"); c.commit("wanguard");
 // 2-arg get: section existence/type?
-printf("get2 existing: %J\n", c.get("wanguard", "freedom"));
+printf("get2 existing: %J\n", c.get("wanguard", "wan1"));
 printf("get2 missing:  %J\n", c.get("wanguard", "nosuch"));
-printf("get_all existing: %J\n", c.get_all("wanguard", "freedom"));
+printf("get_all existing: %J\n", c.get_all("wanguard", "wan1"));
 printf("get_all missing: %J\n", c.get_all("wanguard", "nosuch"));
 // list read-back BEFORE any list write
-printf("backup before: %J\n", c.get("wanguard", "freedom", "backup_iface"));
+printf("backup before: %J\n", c.get("wanguard", "wan1", "backup_iface"));
 // list writing: add_list is ABSENT (v2 finding) — set with array?
 try {
-	c.set("wanguard", "freedom", "backup_iface", [ "rostelecom", "wan" ]);
+	c.set("wanguard", "wan1", "backup_iface", [ "wan2", "wan" ]);
 	c.save("wanguard"); c.commit("wanguard");
-	printf("backup after set-array: %J\n", c.get("wanguard", "freedom", "backup_iface"));
+	printf("backup after set-array: %J\n", c.get("wanguard", "wan1", "backup_iface"));
 } catch (e) {
 	printf("set-array raised: %s\n", e);
 }
 // delete of a MISSING option — raises or silent? (sh `uci -q delete`)
 try {
-	c.delete("wanguard", "freedom", "wanmode");
+	c.delete("wanguard", "wan1", "wanmode");
 	printf("delete-missing-opt: silent-ok\n");
 } catch (e) {
 	printf("delete-missing-opt: raised: %s\n", e);
@@ -122,10 +122,10 @@ try {
 	printf("delete-missing-sec: raised: %s\n", e);
 }
 // delete existing list option, then re-add one-by-one (add_list semantics)
-c.delete("wanguard", "freedom", "backup_iface");
-c.set("wanguard", "freedom", "backup_iface", [ "wan" ]);
+c.delete("wanguard", "wan1", "backup_iface");
+c.set("wanguard", "wan1", "backup_iface", [ "wan" ]);
 c.save("wanguard"); c.commit("wanguard");
-printf("backup after re-set: %J\n", c.get("wanguard", "freedom", "backup_iface"));
+printf("backup after re-set: %J\n", c.get("wanguard", "wan1", "backup_iface"));
 ' 2>&1 | show
 echo '-- committed file (ucode side) --'
 cat /etc/config/wanguard | show
@@ -135,16 +135,16 @@ hdr 'P4 byte-parity of the same logical edit via sh uci'
 rm -f /etc/config/wanguard /tmp/.uci/wanguard
 touch /etc/config/wanguard # uci requires the config file to exist (v2 fix)
 uci set wanguard.globals=globals
-uci set wanguard.globals.no_mark='192.168.88.1'
-uci set wanguard.freedom=group
-uci set wanguard.freedom.type=direct
-uci set wanguard.freedom.iface=vpn
-uci set wanguard.m_d8bbc1cc1771=member
-uci set wanguard.m_d8bbc1cc1771.name=tower
-uci set wanguard.m_d8bbc1cc1771.mac='d8:bb:c1:cc:17:71'
-uci set wanguard.m_d8bbc1cc1771.group=freedom
-uci add_list wanguard.freedom.backup_iface='rostelecom'
-uci add_list wanguard.freedom.backup_iface='wan'
+uci set wanguard.globals.no_mark='192.168.200.1'
+uci set wanguard.wan1=group
+uci set wanguard.wan1.type=direct
+uci set wanguard.wan1.iface=vpn
+uci set wanguard.m_aabbccdde071=member
+uci set wanguard.m_aabbccdde071.name=server-a
+uci set wanguard.m_aabbccdde071.mac='aa:bb:cc:dd:ee:71'
+uci set wanguard.m_aabbccdde071.group=wan1
+uci add_list wanguard.wan1.backup_iface='wan2'
+uci add_list wanguard.wan1.backup_iface='wan'
 uci commit wanguard
 echo '-- committed file (sh side) --'
 cat /etc/config/wanguard | show
@@ -208,7 +208,7 @@ printf("system rc missing: %d\n", system("command -v definitel'y'absent >/dev/nu
 # ---------- P10 default-name port ----------
 hdr 'P10 index/substr (sh ${mac#*:} parity)'
 ucode -e '
-let mac = "d8:bb:c1:cc:17:71";
+let mac = "aa:bb:cc:dd:ee:71";
 printf("[%s]\n", "mac-" + substr(mac, index(mac, ":") + 1));
 let m2 = "aa:bb:cc:dd:ee:ff";
 printf("[%s]\n", "mac-" + substr(m2, index(m2, ":") + 1));
@@ -221,11 +221,11 @@ touch /etc/config/wanguard # uci requires the config file to exist (v2 fix)
 ucode -e '
 import * as uci from "uci";
 let c = uci.cursor();
-c.set("wanguard", "freedom", "group");
-c.set("wanguard", "freedom", "type", "direct");
+c.set("wanguard", "wan1", "group");
+c.set("wanguard", "wan1", "type", "direct");
 c.set("wanguard", "m_aa", "member");
 c.set("wanguard", "m_aa", "mac", "aa:aa:aa:aa:aa:aa");
-c.set("wanguard", "m_aa", "group", "freedom");
+c.set("wanguard", "m_aa", "group", "wan1");
 c.save("wanguard"); c.commit("wanguard");
 let n1 = 0;
 c.foreach("wanguard", "member", function(s) { n1++; });

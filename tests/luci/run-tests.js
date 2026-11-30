@@ -1200,14 +1200,14 @@ function cannedBoard47() {
 		'read:': '',
 		'exec:/usr/bin/wanguard:list': { stdout: 'members: 2\n\naa:bb:cc:dd:ee:01 home\naa:bb:cc:dd:ee:02 work\nnft: in-sync' },
 		'exec:/usr/bin/wanguard:devices': { stdout: [
-			'aa:bb:cc:dd:ee:01\t192.168.88.79\talice-phone\t1\tphone',
-			'aa:bb:cc:dd:ee:02\t192.168.88.58\twork-pc\t1\tpc',
-			'aa:bb:cc:dd:ee:99\t192.168.88.201\tguest-phone\t0\tphone'
+			'aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1\tphone',
+			'aa:bb:cc:dd:ee:02\t192.168.200.58\tworkstation-a\t1\tpc',
+			'aa:bb:cc:dd:ee:99\t192.168.200.201\tguest-phone\t0\tphone'
 		].join('\n') },
 		'exec:/usr/bin/wanguard:grouplist': { stdout: '' },
 		'dump': { interface: [
-			{ interface: 'freedom', up: true },
-			{ interface: 'wg_moscow', up: true, proto: 'wireguard' },
+			{ interface: 'wan1', up: true },
+			{ interface: 'wg_vpn', up: true, proto: 'wireguard' },
 			{ interface: 'wan1', up: true },
 			{ interface: 'wan2', up: true },
 			{ interface: 'lan', up: true }
@@ -1228,11 +1228,11 @@ function refilter47(wg) {
 scenario('B1 search filter (#47)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	const r = await renderBoard47(wg);
-	ok(tag + ' matches by name substring', wg.deviceMatches({ name: 'work-pc', ip: '', mac: '' }));
-	ok(tag + ' matches by IP substring', wg.deviceMatches({ name: '', ip: '192.168.88.58', mac: '' }));
+	ok(tag + ' matches by name substring', wg.deviceMatches({ name: 'workstation-a', ip: '', mac: '' }));
+	ok(tag + ' matches by IP substring', wg.deviceMatches({ name: '', ip: '192.168.200.58', mac: '' }));
 	ok(tag + ' matches by MAC substring', wg.deviceMatches({ name: '', ip: '', mac: 'aa:bb:cc:dd:ee:02' }));
-	ok(tag + ' case-insensitive', wg.deviceMatches({ name: 'WORK-PC', ip: '', mac: '' }));
-	wg.setFilter('192.168.88.58');
+	ok(tag + ' case-insensitive', wg.deviceMatches({ name: 'WORKSTATION-A', ip: '', mac: '' }));
+	wg.setFilter('192.168.200.58');
 	ok(tag + ' rejects non-matching', !wg.deviceMatches({ name: 'x', ip: '10.9.9.9', mac: 'aa:bb:cc:dd:ee:02' }));
 	refilter47(wg);
 	assertEq(tag + ' target column filtered count', colParts(findCol(wg.state.boardWrap, 'work')).sub, '1 device');
@@ -1259,16 +1259,16 @@ scenario('B2 Online-only switch (#47)', 'board47.uci', async (wg, tag) => {
 scenario('B3 route chips (#47)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	const r = await renderBoard47(wg);
-	assertEq(tag + ' direct -> WAN', wg.routeChip({ name: 'home', type: 'direct', iface: 'freedom' }).text, 'freedom · WAN');
-	assertEq(tag + ' wireguard -> VPN', wg.routeChip({ name: 'work', type: 'direct', iface: 'wg_moscow' }).text, 'wg_moscow · VPN');
-	assertEq(tag + ' wireguard chip keeps the allocation', wg.routeChip({ name: 'work', type: 'direct', iface: 'wg_moscow' }).title, 'fwmark 200 → table 401');
+	assertEq(tag + ' direct -> WAN', wg.routeChip({ name: 'home', type: 'direct', iface: 'wan1' }).text, 'wan1 · WAN');
+	assertEq(tag + ' wireguard -> VPN', wg.routeChip({ name: 'work', type: 'direct', iface: 'wg_vpn' }).text, 'wg_vpn · VPN');
+	assertEq(tag + ' wireguard chip keeps the allocation', wg.routeChip({ name: 'work', type: 'direct', iface: 'wg_vpn' }).title, 'fwmark 200 → table 401');
 	assertEq(tag + ' proxy chip', wg.routeChip({ name: 'media', type: 'proxy', iface: '' }).text, 'Proxy');
 	const lbc = wg.routeChip({ name: 'lbx', type: 'direct-lb', iface: '' });
 	assertEq(tag + ' direct-lb chip = member summary', lbc.text, 'wan1+wan2 · LB');
 	ok(tag + ' direct-lb chip keeps the slot plan', lbc.title.indexOf('400/402') !== -1, lbc.title);
 	assertEq(tag + ' unknown iface -> WAN (UCI-only degradation)', wg.routeChip({ name: 'zz', type: 'direct', iface: 'nosuch' }).text, 'nosuch · WAN');
-	assertEq(tag + ' rendered home chip', colParts(findCol(r.root, 'home')).chip, 'freedom · WAN');
-	assertEq(tag + ' rendered work chip', colParts(findCol(r.root, 'work')).chip, 'wg_moscow · VPN');
+	assertEq(tag + ' rendered home chip', colParts(findCol(r.root, 'home')).chip, 'wan1-dev · WAN');
+	assertEq(tag + ' rendered work chip', colParts(findCol(r.root, 'work')).chip, 'wg_vpn · VPN');
 });
 
 scenario('B4 card layout (#47)', 'board47.uci', async (wg, tag) => {
@@ -1278,15 +1278,15 @@ scenario('B4 card layout (#47)', 'board47.uci', async (wg, tag) => {
 	const row = card.children[0];
 	ok(tag + ' row = icon | main | menu', row.children.length === 3, row.children.length);
 	const main = row.children[1];
-	assertEq(tag + ' name line', flat(main.children[0]), 'work-pc');
-	assertEq(tag + ' ip line', flat(main.children[1]), '192.168.88.58');
+	assertEq(tag + ' name line', flat(main.children[0]), 'workstation-a');
+	assertEq(tag + ' ip line', flat(main.children[1]), '192.168.200.58');
 	ok(tag + ' online marker', flat(main.children[2]).indexOf('Online') !== -1, flat(main.children[2]));
 	ok(tag + ' MAC only in the tooltip',
 		(card.attrs.title || '').indexOf('aa:bb:cc:dd:ee:02') !== -1 && flat(card).indexOf('aa:bb:cc:dd:ee:02') === -1, card.attrs.title);
 	const menuBtn = row.children[2];
 	ok(tag + ' menu button class', (menuBtn.attrs.class || '').indexOf('wg-card-menu') !== -1);
 	menuBtn.listeners['click'][0]({ stopPropagation: function() {} });
-	ok(tag + ' menu opens with the device', (ui._modal || [''])[0].indexOf('work-pc') !== -1, ui._modal && ui._modal[0]);
+	ok(tag + ' menu opens with the device', (ui._modal || [''])[0].indexOf('workstation-a') !== -1, ui._modal && ui._modal[0]);
 	ui.hideModal();
 	ok(tag + ' draggable when in sync', card.attrs.draggable === 'true');
 });
@@ -1363,7 +1363,7 @@ scenario('B7 pending pill honesty through apply (#47)', 'board47.uci', async (wg
 
 scenario('B8 column add -> lease preselect (#47)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
-	RPC.canned['read:'] = '1699900000 aa:bb:cc:dd:ee:77 192.168.88.77 new-guest 01:22:33:44:55:66';
+	RPC.canned['read:'] = '1699900000 aa:bb:cc:dd:ee:77 192.168.200.77 new-guest 01:22:33:44:55:66';
 	const r = await renderBoard47(wg);
 	ok(tag + ' lease panel present', !!wg.state.leasePanel);
 	const col = findCol(r.root, 'work');
@@ -1528,12 +1528,12 @@ function findRouteCard(root, name) {
 /* --- G1: parseWanstatus --- */
 scenario('G1 parseWanstatus (#49)', 'board47.uci', async (wg, tag) => {
 	const r = wg.parseWanstatus(WANS);
-	ok(tag + ' freedom row', !!r.wan.freedom && r.wan.freedom.device == 'eth0' && r.wan.freedom.state == 'up', r.wan);
-	assertEq(tag + ' rtt', r.wan.freedom.rtt, '0.012');
-	assertEq(tag + ' anchors', r.wan.freedom.anchors, '2/2');
-	assertEq(tag + ' since keeps the inner space', r.wan.freedom.since, '01.10 12:00:00');
-	ok(tag + ' forced state kept as-is', r.wan.rostelecom && r.wan.rostelecom.state == 'down/forced');
-	assertEq(tag + ' dash fields survive', [ r.wan.rostelecom.rtt, r.wan.rostelecom.since ].join('|'), '-|-');
+	ok(tag + ' wan1-dev row', !!r.wan['wan1-dev'] && r.wan['wan1-dev'].device == 'eth0' && r.wan['wan1-dev'].state == 'up', r.wan);
+	assertEq(tag + ' rtt', r.wan['wan1-dev'].rtt, '0.012');
+	assertEq(tag + ' anchors', r.wan['wan1-dev'].anchors, '2/2');
+	assertEq(tag + ' since keeps the inner space', r.wan['wan1-dev'].since, '01.10 12:00:00');
+	ok(tag + ' forced state kept as-is', r.wan['wan2-dev'] && r.wan['wan2-dev'].state == 'down/forced');
+	assertEq(tag + ' dash fields survive', [ r.wan['wan2-dev'].rtt, r.wan['wan2-dev'].since ].join('|'), '-|-');
 	ok(tag + ' GROUP section ignored', r.wan.GROUP === undefined && r.wan.home === undefined);
 	ok(tag + ' trailing note ignored', r.wan['note:'] === undefined);
 	assertEq(tag + ' old CLI (no output) degrades', Object.keys(wg.parseWanstatus('').wan).length, 0);
@@ -1548,14 +1548,14 @@ scenario('G2 routeCards (#49)', 'board47.uci', async (wg, tag) => {
 	const cards = wg.routeCards();
 	assertEq(tag + ' dump ifaces (sorted) + wanstatus-only + mihomo last',
 		cards.map((c) => c.name).join(','),
-		'freedom,lan,rostelecom,wan1,wan2,wg_moscow,mihomo', cards.map((c) => c.name).join(','));
-	assertEq(tag + ' wireguard -> vpn', cards.filter((c) => c.name == 'wg_moscow')[0].type, 'vpn');
+		'lan,wan1,wan1-dev,wan2,wan2-dev,wg_vpn,mihomo', cards.map((c) => c.name).join(','));
+	assertEq(tag + ' wireguard -> vpn', cards.filter((c) => c.name == 'wg_vpn')[0].type, 'vpn');
 	assertEq(tag + ' plain iface -> wan', cards.filter((c) => c.name == 'wan1')[0].type, 'wan');
 	assertEq(tag + ' mihomo card (proxy group exists)', cards.filter((c) => c.name == 'mihomo')[0].type, 'proxy');
-	const fr = cards.filter((c) => c.name == 'freedom')[0];
+	const fr = cards.filter((c) => c.name == 'wan1-dev')[0];
 	ok(tag + ' wanstatus enrichment (rtt/anchors/device)',
 		fr.up === true && fr.rtt == '0.012' && fr.anchors == '2/2' && fr.device == 'eth0', fr);
-	const ro = cards.filter((c) => c.name == 'rostelecom')[0];
+	const ro = cards.filter((c) => c.name == 'wan2-dev')[0];
 	assertEq(tag + ' wanstatus-only iface (not in dump)', ro.up, false);
 
 	/* old CLI: no wanstatus output — dump-only cards, no liveness */
@@ -1564,7 +1564,7 @@ scenario('G2 routeCards (#49)', 'board47.uci', async (wg, tag) => {
 	ok(tag + ' degradation: no rtt without wanstatus',
 		wg.routeCards().every((c) => !c.rtt));
 	ok(tag + ' degradation: dump state kept',
-		wg.routeCards().filter((c) => c.name == 'freedom')[0].up === true);
+		wg.routeCards().filter((c) => c.name == 'wan1')[0].up === true);
 
 	/* no dump AND no wanstatus -> ifaces referenced by groups, unknown state */
 	wg.state.allIfaces = [];
@@ -1572,7 +1572,7 @@ scenario('G2 routeCards (#49)', 'board47.uci', async (wg, tag) => {
 	wg.state.wanstatus = { wan: {} };
 	const deg = wg.routeCards();
 	assertEq(tag + ' degraded cards from group ifaces',
-		deg.map((c) => c.name).join(','), 'freedom,wan1,wan2,wg_moscow,mihomo');
+		deg.map((c) => c.name).join(','), 'wan1,wan1-dev,wan2,wg_vpn,mihomo');
 	ok(tag + ' degraded state unknown', deg[0].up === null);
 });
 
@@ -1632,7 +1632,7 @@ scenario('G5 panel staging: rename (#49)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	await wg.load();
 	ok(tag + ' rename staged', wg.stageRename('work', 'jobs') === true);
-	assertEq(tag + ' options copied', [ UCI.get('wanguard', 'jobs', 'type'), UCI.get('wanguard', 'jobs', 'iface') ].join('/'), 'direct/wg_moscow');
+	assertEq(tag + ' options copied', [ UCI.get('wanguard', 'jobs', 'type'), UCI.get('wanguard', 'jobs', 'iface') ].join('/'), 'direct/wg_vpn');
 	assertEq(tag + ' member re-pointed', wg.findMember('aa:bb:cc:dd:ee:02').group, 'jobs');
 	ok(tag + ' old section deleted', UCI.get('wanguard', 'work') === null);
 	ok(tag + ' collision refused', wg.stageRename('jobs', 'home') === false);
@@ -1690,7 +1690,7 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	const dot = home.children[0].children[0].children[0];
 	assertEq(tag + ' color dot painted (#42)', dot.styleStr, 'background:#2563EB');
 	ok(tag + ' label as display name (#42)', flat(home.children[0]).indexOf('Home') !== -1, flat(home.children[0]));
-	assertEq(tag + ' assigned-route chip', flat(home.children[1]), 'freedom · WAN');
+	assertEq(tag + ' assigned-route chip', flat(home.children[1]), 'wan1-dev · WAN');
 	assertEq(tag + ' device counter', flat(home.children[2]), '1 device');
 
 	const lbx = findRows(root).filter((r) => r.attrs['data-group'] == 'lbx')[0];
@@ -1702,7 +1702,7 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' proxy chip names the target', flat(media.children[1]), 'mihomo · Proxy');
 
 	/* routes strip under the table */
-	const fr = findRouteCard(root, 'freedom');
+	const fr = findRouteCard(root, 'wan1-dev');
 	ok(tag + ' routes strip card', !!fr);
 	ok(tag + ' strip card carries wanstatus', flat(fr).indexOf('RTT 0.012') !== -1, flat(fr));
 
@@ -1719,7 +1719,7 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	/* tab switch persists + routes tab shows the detail lines */
 	findByWg(wg.state.groupsRoot, 'tab-routes').listeners['click'][0]();
 	assertEq(tag + ' tab persisted', localStorageStub.getItem('wanguard-gr-tab'), 'routes');
-	const rt = findRouteCard(wg.state.groupsRoot, 'freedom');
+	const rt = findRouteCard(wg.state.groupsRoot, 'wan1-dev');
 	ok(tag + ' routes tab detail lines', flat(rt).indexOf('RTT(s): 0.012') !== -1 && flat(rt).indexOf('Since: 01.10 12:00:00') !== -1, flat(rt));
 	ok(tag + ' New route button present', !!findByWg(wg.state.groupsRoot, 'route-new'));
 	findByWg(wg.state.groupsRoot, 'route-new').listeners['click'][0]();
@@ -1805,7 +1805,7 @@ scenario('G9 panel edit flow (#49)', 'board47.uci', async (wg, tag) => {
 	const body = ui._modal[1];
 	assertEq(tag + ' name prefilled', findByWg(body, 'panel-name').value, 'home');
 	assertEq(tag + ' label prefilled (#42)', findByWg(body, 'panel-label').value, 'Home');
-	assertEq(tag + ' route prefilled', findByWg(body, 'panel-route').value, 'direct:freedom');
+	assertEq(tag + ' route prefilled', findByWg(body, 'panel-route').value, 'direct:wan1-dev');
 	ok(tag + ' member prechecked', findByWg(body, 'panel-devices').children[0].children[0].checked === true);
 
 	findByWg(body, 'panel-label').value = 'Home net';
@@ -1933,9 +1933,9 @@ scenario('D1 devices table build (#48)', 'board47.uci', async (wg, tag) => {
 	const m99 = devRowByMac(r.root, 'aa:bb:cc:dd:ee:99');
 	assertEq(tag + ' home row shows the UCI label', flat(m01.children[3]), 'Home');
 	assertEq(tag + ' unassigned row labels itself', flat(m99.children[3]), 'Unassigned');
-	assertEq(tag + ' work route chip', flat(m02.children[4]), 'wg_moscow · VPN');
+	assertEq(tag + ' work route chip', flat(m02.children[4]), 'wg_vpn · VPN');
 	assertEq(tag + ' unassigned route dash', flat(m99.children[4]), '—');
-	assertEq(tag + ' IP cell', flat(m01.children[2]), '192.168.88.79');
+	assertEq(tag + ' IP cell', flat(m01.children[2]), '192.168.200.79');
 	ok(tag + ' online marker', flat(m01.children[5]).indexOf('Online') !== -1, flat(m01.children[5]));
 	ok(tag + ' offline marker', flat(m99.children[5]).indexOf('Offline') !== -1);
 	assertEq(tag + ' phone icon (43)', iconsIn(m01).join(' '), 'wg-type wg-type-phone');
@@ -2023,7 +2023,7 @@ scenario('D4 device drawer (#48)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' group = Unassigned', findByWg(r.root, 'drawer-group').value, '');
 	assertEq(tag + ' route line dash', flat(findByWg(r.root, 'drawer-route')), '—');
 	ok(tag + ' MAC in the drawer', flat(dr).indexOf('aa:bb:cc:dd:ee:99') !== -1);
-	ok(tag + ' IP in the drawer', flat(dr).indexOf('192.168.88.201') !== -1);
+	ok(tag + ' IP in the drawer', flat(dr).indexOf('192.168.200.201') !== -1);
 	ok(tag + ' info plate', flat(dr).indexOf('Assignment reflects configuration') !== -1);
 	findByWg(r.root, 'drawer-close').listeners['click'][0]();
 	assertEq(tag + ' × closes', wg.state.devTable.drawerMac, null);
@@ -2048,7 +2048,7 @@ scenario('D5 drawer assignment staging -> Save (#48)', 'board47.uci', async (wg,
 	assertEq(tag + ' staged member section', (wg.findMember('aa:bb:cc:dd:ee:99') || {}).group, 'home');
 	assertEq(tag + ' pending pill counts the staged change', wg.pendingCount(), 1);
 	assertEq(tag + ' select keeps the staged value', findByWg(r.root, 'drawer-group').value, 'home');
-	assertEq(tag + ' route line follows the staged group', flat(findByWg(r.root, 'drawer-route')), 'freedom · WAN');
+	assertEq(tag + ' route line follows the staged group', flat(findByWg(r.root, 'drawer-route')), 'wan1-dev · WAN');
 	assertEq(tag + ' table shows the staged assignment already',
 		flat(devRowByMac(r.root, 'aa:bb:cc:dd:ee:99').children[3]), 'Home');
 	await findByWg(r.root, 'drawer-save').listeners['click'][0]();
@@ -2200,17 +2200,17 @@ scenario('D11 copy buttons (#48)', 'board47.uci', async (wg, tag) => {
 	NAV.clipboard = { writeText: function(t) { NAV.wrote = t; return Promise.resolve(); } };
 	copyBtns[0].listeners['click'][0]();
 	await new Promise(function(res) { setTimeout(res, 0); });
-	assertEq(tag + ' clipboard got the IP', NAV.wrote, '192.168.88.201');
+	assertEq(tag + ' clipboard got the IP', NAV.wrote, '192.168.200.201');
 	ok(tag + ' success toast',
-		(ui._notes || []).some(function(n) { return n[1].indexOf('Copied: 192.168.88.201') !== -1; }));
+		(ui._notes || []).some(function(n) { return n[1].indexOf('Copied: 192.168.200.201') !== -1; }));
 });
 
 scenario('D12 old 4-column CLI degrades (#48)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	RPC.canned['exec:/usr/bin/wanguard:devices'] = { stdout: [
-		'aa:bb:cc:dd:ee:01\t192.168.88.79\talice-phone\t1',
-		'aa:bb:cc:dd:ee:02\t192.168.88.58\twork-pc\t1',
-		'aa:bb:cc:dd:ee:99\t192.168.88.201\tguest-phone\t0'
+		'aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1',
+		'aa:bb:cc:dd:ee:02\t192.168.200.58\tworkstation-a\t1',
+		'aa:bb:cc:dd:ee:99\t192.168.200.201\tguest-phone\t0'
 	].join('\n') };
 	const r = await renderDevices47(wg);
 	assertEq(tag + ' table still renders', findDevRows(r.root).length, 3);
@@ -2223,7 +2223,7 @@ scenario('D13 60-device render (pagination probe, #48)', 'board47.uci', async (w
 	const lines = [];
 	for (let i = 1; i <= 60; i++) {
 		const nn = (i < 10 ? '0' : '') + i;
-		lines.push('aa:bb:cc:dd:' + nn + ':' + nn + '\t192.168.88.' + i + '\td' + i + '\t1\tgeneric');
+		lines.push('aa:bb:cc:dd:' + nn + ':' + nn + '\t192.168.200.' + i + '\td' + i + '\t1\tgeneric');
 	}
 	RPC.canned['exec:/usr/bin/wanguard:devices'] = { stdout: lines.join('\n') };
 	const r = await renderDevices47(wg);

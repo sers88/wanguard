@@ -6,13 +6,13 @@ config globals 'globals'
 
 config group 'home'
 	option type 'direct'
-	option iface 'freedom'
+	option iface 'wan1-dev'
 	option label 'Home'
 	option color 'blue'
 
 config group 'work'
 	option type 'direct'
-	option iface 'wg_moscow'
+	option iface 'wg_vpn'
 
 config group 'lbx'
 	option type 'direct-lb'
@@ -30,6 +30,6 @@ config member
 	option group 'home'
 
 config member
-	option name 'work-pc'
+	option name 'workstation-a'
 	option mac 'aa:bb:cc:dd:ee:02'
 	option group 'work'

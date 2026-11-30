@@ -88,7 +88,7 @@ setup_two_wans() {
 	uci_set a.iface vpn
 	uci_set b.type direct
 	uci_set b.iface wan2
-	add_iface_dev vpn pptp-freedom
+	add_iface_dev vpn wan1-dev
 	add_iface_dev wan2 pppoe-wan2
 }
 
@@ -102,7 +102,7 @@ setup_three_wans() { # three direct groups on three ifaces (a=vpn, b=wan2, c=wan
 	uci_set b.iface wan2
 	uci_set c.type direct
 	uci_set c.iface wan3
-	add_iface_dev vpn pptp-freedom
+	add_iface_dev vpn wan1-dev
 	add_iface_dev wan2 pppoe-wan2
 	add_iface_dev wan3 pppoe-wan3
 }
@@ -420,7 +420,7 @@ uci_set b.type direct
 uci_set b.iface wan2
 uci_set b.wan_home wan2
 uci_set b.wanmode override # keeps wan2 watched, never switches (C5 trick)
-add_iface_dev vpn pptp-freedom
+add_iface_dev vpn wan1-dev
 add_iface_dev wan2 pppoe-wan2
 add_iface_addr vpn 198.51.100.10
 add_iface_addr wan2 198.51.100.20
@@ -1082,21 +1082,21 @@ echo "== #43: devices TYPE column (hostname heuristic + devtype override) =="
 
 dt_leases() { # one hostname per rule + fallbacks (all offline: no ARP)
 	cat > /tmp/dhcp.leases <<'EOF'
-1700000001 aa:bb:cc:dd:ee:01 192.168.88.35 watch-hall
-1700000002 aa:bb:cc:dd:ee:02 192.168.88.36 dune-hd
-1700000003 aa:bb:cc:dd:ee:03 192.168.88.37 ac-livingroom
-1700000004 aa:bb:cc:dd:ee:04 192.168.88.38 bosch-fridge
-1700000005 aa:bb:cc:dd:ee:05 192.168.88.39 office-pc
-1700000006 aa:bb:cc:dd:ee:06 192.168.88.40 laptop-sonia
-1700000007 aa:bb:cc:dd:ee:07 192.168.88.41 hp-printer
-1700000008 aa:bb:cc:dd:ee:08 192.168.88.42 buddy-052
-1700000009 aa:bb:cc:dd:ee:09 192.168.88.43 guest-phone
-1700000010 aa:bb:cc:dd:ee:0a 192.168.88.44 iphone-15
-1700000011 aa:bb:cc:dd:ee:0b 192.168.88.45 ipad-kids
-1700000012 aa:bb:cc:dd:ee:0c 192.168.88.46 tablet-2
-1700000013 aa:bb:cc:dd:ee:0d 192.168.88.47 mystery-box
-1700000014 aa:bb:cc:dd:ee:0e 192.168.88.48 watchdog-pc
-1700000015 11:22:33:44:55:02 192.168.88.49 *
+1700000001 aa:bb:cc:dd:ee:01 192.168.200.35 watch-room
+1700000002 aa:bb:cc:dd:ee:02 192.168.200.36 tv-hd
+1700000003 aa:bb:cc:dd:ee:03 192.168.200.37 ac-room
+1700000004 aa:bb:cc:dd:ee:04 192.168.200.38 tv-fridge
+1700000005 aa:bb:cc:dd:ee:05 192.168.200.39 pc-office
+1700000006 aa:bb:cc:dd:ee:06 192.168.200.40 laptop-a
+1700000007 aa:bb:cc:dd:ee:07 192.168.200.41 printer-a
+1700000008 aa:bb:cc:dd:ee:08 192.168.200.42 desk-phone
+1700000009 aa:bb:cc:dd:ee:09 192.168.200.43 guest-phone
+1700000010 aa:bb:cc:dd:ee:0a 192.168.200.44 phone-15
+1700000011 aa:bb:cc:dd:ee:0b 192.168.200.45 tablet-mini
+1700000012 aa:bb:cc:dd:ee:0c 192.168.200.46 tablet-2
+1700000013 aa:bb:cc:dd:ee:0d 192.168.200.47 mystery-box
+1700000014 aa:bb:cc:dd:ee:0e 192.168.200.48 watchdog-pc
+1700000015 11:22:33:44:55:02 192.168.200.49 *
 EOF
 }
 
@@ -1108,21 +1108,21 @@ setup_two_wans
 dt_leases
 out=$(cli devices)
 assert_eq "DT1 watch"        "$(dt_row "$out" aa:bb:cc:dd:ee:01)" "watch"
-assert_eq "DT1 tv (dune)"    "$(dt_row "$out" aa:bb:cc:dd:ee:02)" "tv"
+assert_eq "DT1 tv (tv-hd)"    "$(dt_row "$out" aa:bb:cc:dd:ee:02)" "tv"
 assert_eq "DT1 tv (ac-)"     "$(dt_row "$out" aa:bb:cc:dd:ee:03)" "tv"
-assert_eq "DT1 tv (bosch)"   "$(dt_row "$out" aa:bb:cc:dd:ee:04)" "tv"
+assert_eq "DT1 tv (tv-fridge)"   "$(dt_row "$out" aa:bb:cc:dd:ee:04)" "tv"
 assert_eq "DT1 pc"           "$(dt_row "$out" aa:bb:cc:dd:ee:05)" "pc"
 assert_eq "DT1 pc (laptop)"  "$(dt_row "$out" aa:bb:cc:dd:ee:06)" "pc"
 assert_eq "DT1 printer"      "$(dt_row "$out" aa:bb:cc:dd:ee:07)" "printer"
-assert_eq "DT1 phone (buddy)" "$(dt_row "$out" aa:bb:cc:dd:ee:08)" "phone"
+assert_eq "DT1 phone (desk)" "$(dt_row "$out" aa:bb:cc:dd:ee:08)" "phone"
 assert_eq "DT1 phone (guest)" "$(dt_row "$out" aa:bb:cc:dd:ee:09)" "phone"
-assert_eq "DT1 phone (iphone)" "$(dt_row "$out" aa:bb:cc:dd:ee:0a)" "phone"
-assert_eq "DT1 tablet (ipad)" "$(dt_row "$out" aa:bb:cc:dd:ee:0b)" "tablet"
+assert_eq "DT1 phone (phone-15)" "$(dt_row "$out" aa:bb:cc:dd:ee:0a)" "phone"
+assert_eq "DT1 tablet (tablet-mini)" "$(dt_row "$out" aa:bb:cc:dd:ee:0b)" "tablet"
 assert_eq "DT1 tablet"        "$(dt_row "$out" aa:bb:cc:dd:ee:0c)" "tablet"
 assert_eq "DT1 generic"       "$(dt_row "$out" aa:bb:cc:dd:ee:0d)" "generic"
 assert_eq "DT1 watchdog-pc is a pc (not a watch)" "$(dt_row "$out" aa:bb:cc:dd:ee:0e)" "pc"
 assert_eq "DT1 '*' name -> generic" "$(dt_row "$out" 11:22:33:44:55:02)" "generic"
-assert_contains "DT1 first 4 columns byte-frozen" "$out" "aa:bb:cc:dd:ee:01	192.168.88.35	watch-hall	0	watch"
+assert_contains "DT1 first 4 columns byte-frozen" "$out" "aa:bb:cc:dd:ee:01	192.168.200.35	watch-room	0	watch"
 
 # --- DT2: member devtype override beats the heuristic; '-' clears it ---
 reset_router
@@ -1166,7 +1166,7 @@ dt_leases
 out_uc=$(cli devices | cut -f1-4)
 out_sh=$(sh "$SH" devices 2>&1 | cut -f1-4)
 assert_eq "DT4 4-column prefix byte-identical to the sh reference" "$out_uc" "$out_sh"
-assert_contains "DT4 sanity: sh actually printed rows" "$out_sh" "aa:bb:cc:dd:ee:01	192.168.88.35	watch-hall	0"
+assert_contains "DT4 sanity: sh actually printed rows" "$out_sh" "aa:bb:cc:dd:ee:01	192.168.200.35	watch-room	0"
 
 echo
 echo "== #44/#45: diagnostics data plane (events / syncstatus / diag / inspect / diag-report) =="
@@ -1185,24 +1185,24 @@ evn()   { if [ -f "$WAND/events" ]; then wc -l < "$WAND/events"; else echo 0; fi
 
 conf_diag() {
 	cat > /etc/config/wanguard <<'EOF'
-config group 'freedom'
+config group 'wan1'
 	option type 'direct'
 	option iface 'wan1'
 	list backup_iface 'wan2'
 config group 'proxy'
 	option type 'proxy'
-config member 'm_d8bbc1cc1771'
-	option name 'tower'
-	option mac 'd8:bb:c1:cc:17:71'
-	option group 'freedom'
+config member 'm_aabbccdde071'
+	option name 'server-a'
+	option mac 'aa:bb:cc:dd:ee:71'
+	option group 'wan1'
 EOF
 }
 
 diag_leases() {
 	cat > /tmp/dhcp.leases <<'EOF'
-1700000001 d8:bb:c1:cc:17:71 192.168.88.10 tower
-1700000002 aa:bb:cc:dd:ee:99 192.168.88.99 freeloader
-1700000003 02:03:04:05:06:07 192.168.88.50 cast-tv
+1700000001 aa:bb:cc:dd:ee:71 192.168.200.10 server-a
+1700000002 aa:bb:cc:dd:ee:99 192.168.200.99 freeloader
+1700000003 02:03:04:05:06:07 192.168.200.50 cast-tv
 EOF
 }
 
@@ -1266,7 +1266,7 @@ assert_rc "EV4 non-numeric N rc=1" "$rc" "1"
 lb_reset
 conf_diag
 rapply >/dev/null
-printf 'delete element inet wanguard mac_freedom { d8:bb:c1:cc:17:71 }\n' > "$TMP/drift.nft"
+printf 'delete element inet wanguard mac_wan1 { aa:bb:cc:dd:ee:71 }\n' > "$TMP/drift.nft"
 rnft -f "$TMP/drift.nft" >/dev/null
 out=$(rapply)
 assert_eq "EV5 drift detected" "$(evcode drift)" "1"
@@ -1286,12 +1286,12 @@ assert_eq "EV6 flush row" "$(evrow flush 'flush:a>vpn(10.99.0.1)')" "1"
 # --- EV7: apply failure -> apply_err row ---
 lb_reset
 cat > /etc/config/wanguard <<'EOF'
-config group 'freedom'
+config group 'wan1'
 	option type 'direct'
 	option iface 'wan1'
 config member 'm_bad'
 	option mac 'zz:bb:cc:dd:ee:ff'
-	option group 'freedom'
+	option group 'wan1'
 EOF
 out=$(rapply); rc=$?
 assert_contains "EV7 nft -c gate rejects" "$out" "nft check failed"
@@ -1319,7 +1319,7 @@ case "$out" in
 esac
 uci set wanguard.m_new=member
 uci set wanguard.m_new.mac='aa:bb:cc:dd:ee:77'
-uci set wanguard.m_new.group='freedom'
+uci set wanguard.m_new.group='wan1'
 uci commit wanguard
 out=$(rcli syncstatus); rc=$?
 assert_eq "SS3 UCI edit -> drift" "$(echo "$out" | sed -n 1p)" "status=drift"
@@ -1339,11 +1339,11 @@ assert_contains "DG1 rules header" "$out" "$(printf 'section\trules')"
 assert_contains "DG1 our rule visible" "$out" "$(printf '8100:\tfrom all fwmark 0x64 lookup 400')"
 assert_contains "DG1 base rules visible (full dump)" "$out" "0:	from all lookup local"
 out=$(rcli diag tables)
-assert_contains "DG2 slot row" "$out" "$(printf 'slot\tfreedom\tdirect\teth0\tmark=100\ttable=400\tprio=8100')"
-assert_contains "DG2 route row" "$out" "$(printf 'route\tfreedom\tdefault dev eth0 ')"
+assert_contains "DG2 slot row" "$out" "$(printf 'slot\twan1\tdirect\teth0\tmark=100\ttable=400\tprio=8100')"
+assert_contains "DG2 route row" "$out" "$(printf 'route\twan1\tdefault dev eth0 ')"
 out=$(rcli diag nft)
 assert_contains "DG3 table dump" "$out" "table inet wanguard {"
-assert_contains "DG3 applied set visible" "$out" "set mac_freedom"
+assert_contains "DG3 applied set visible" "$out" "set mac_wan1"
 out=$(rcli diag health)
 assert_contains "DG4 wanguard service" "$out" "$(printf 'service\twanguard\trunning')"
 assert_contains "DG4 mihomo service" "$out" "$(printf 'service\tmihomo\trunning')"
@@ -1372,15 +1372,15 @@ lb_reset
 conf_diag
 rapply >/dev/null
 diag_leases
-out=$(rcli inspect d8:bb:c1:cc:17:71)
-assert_contains "IN1 device row" "$out" "$(printf 'device\td8:bb:c1:cc:17:71')"
-assert_contains "IN1 lease name" "$out" "$(printf 'name\ttower')"
-assert_contains "IN1 lease ip" "$out" "$(printf 'ip\t192.168.88.10')"
-assert_contains "IN1 group" "$out" "$(printf 'group\tfreedom')"
+out=$(rcli inspect aa:bb:cc:dd:ee:71)
+assert_contains "IN1 device row" "$out" "$(printf 'device\taa:bb:cc:dd:ee:71')"
+assert_contains "IN1 lease name" "$out" "$(printf 'name\tserver-a')"
+assert_contains "IN1 lease ip" "$out" "$(printf 'ip\t192.168.200.10')"
+assert_contains "IN1 group" "$out" "$(printf 'group\twan1')"
 assert_contains "IN1 slot: configured vs live" "$out" "$(printf 'slot\tdirect\tmark=100\ttable=400\tprio=8100\tconfigured=wan1\tlive=eth0')"
-assert_contains "IN1 set membership (applied)" "$out" "$(printf 'set\tmac_freedom\tmember')"
-assert_contains "IN1 live rule of the group" "$out" "$(printf 'rule\tmarking\twg:freedom:m100\thandle=')"
-out=$(rcli inspect 192.168.88.50)
+assert_contains "IN1 set membership (applied)" "$out" "$(printf 'set\tmac_wan1\tmember')"
+assert_contains "IN1 live rule of the group" "$out" "$(printf 'rule\tmarking\twg:wan1:m100\thandle=')"
+out=$(rcli inspect 192.168.200.50)
 assert_contains "IN2 ip resolves to mac" "$out" "$(printf 'mac\t02:03:04:05:06:07')"
 assert_contains "IN2 lease hostname" "$out" "$(printf 'name\tcast-tv')"
 assert_contains "IN2 ungrouped answer is valid" "$out" "$(printf 'group\t-')"
@@ -1419,7 +1419,7 @@ assert_contains "DR1 sync row" "$out" "sync	in-sync	last_apply="
 for s in rules tables nft health devices events; do
 	assert_contains "DR1 section $s" "$out" "$(printf "section\t$s")"
 done
-assert_contains "DR1 members configured-vs-live row" "$out" "$(printf 'member\td8:bb:c1:cc:17:71\ttower\tfreedom\teth0')"
+assert_contains "DR1 members configured-vs-live row" "$out" "$(printf 'member\taa:bb:cc:dd:ee:71\tserver-a\twan1\teth0')"
 cat > /etc/config/network <<'EOF'
 config interface 'wan'
 	option proto 'pppoe'
@@ -1502,17 +1502,17 @@ seg_reset
 uci add_list wanguard.globals.lan_device='br-lan'
 uci add_list wanguard.globals.lan_device='br-lan.10'
 uci commit wanguard
-printf '1753500000 aa:bb:cc:00:00:01 192.168.88.5 dev-a\n' > /tmp/dhcp.leases
+printf '1753500000 aa:bb:cc:00:00:01 192.168.200.5 dev-a\n' > /tmp/dhcp.leases
 T26ARP=$TMP/arp
 cat > "$T26ARP" <<'EOF'
 IP address  HW type  Flags  HW address  Mask  Device
-192.168.88.5      0x1     0x2  aa:bb:cc:00:00:01  *  br-lan
+192.168.200.5      0x1     0x2  aa:bb:cc:00:00:01  *  br-lan
 192.168.10.7      0x1     0x2  aa:bb:cc:00:00:02  *  br-lan.10
 192.168.10.8      0x1     0x2  aa:bb:cc:00:00:03  *  br-lan.99
 EOF
 d26() { WANGUARD_ARP=$T26ARP ucode -L "$MOCK" "$UC" devices 2>&1 | cut -f1-4; }
 r1=$(d26 | grep '^aa:bb:cc:00:00:01')
-assert_eq "T26 lease + online on br-lan" "$(printf '%s' "$r1" | awk -F'\t' '{print $2, $3, $4}')" "192.168.88.5 dev-a 1"
+assert_eq "T26 lease + online on br-lan" "$(printf '%s' "$r1" | awk -F'\t' '{print $2, $3, $4}')" "192.168.200.5 dev-a 1"
 r2=$(d26 | grep '^aa:bb:cc:00:00:02')
 assert_eq "T26 arp-only online on br-lan.10" "$(printf '%s' "$r2" | awk -F'\t' '{print $2, $3, $4}')" "192.168.10.7 - 1"
 r3=$(d26 | grep '^aa:bb:cc:00:00:03')

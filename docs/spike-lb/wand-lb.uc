@@ -1157,7 +1157,7 @@ function find_by_mac(mac) { // first member section with this MAC (file order)
 	return null;
 }
 
-function section_id_for_mac(mac) { // m_d8bbc1cc1771
+function section_id_for_mac(mac) { // m_aabbccdde071
 	return 'm_' + replace(mac, /:/g, '');
 }
 

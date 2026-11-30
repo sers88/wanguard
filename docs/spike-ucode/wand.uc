@@ -1370,7 +1370,7 @@ function find_by_mac(mac) { // first member section with this MAC (file order)
 	return null;
 }
 
-function section_id_for_mac(mac) { // m_d8bbc1cc1771
+function section_id_for_mac(mac) { // m_aabbccdde071
 	return 'm_' + replace(mac, /:/g, '');
 }
 
@@ -1490,7 +1490,7 @@ function devtype_heuristic(name) { // hostname -> type, FIRST match wins.
 	const RULES = [
 		[ /^watch([-_]|$)/, 'watch' ],
 		[ /(^|[-_])(tv|dune|bosch)/, 'tv' ], // dune-*, bosch-*, tv-livingroom
-		[ /^ac-/, 'tv' ],                    // ac-livingroom (media box)
+		[ /^ac-/, 'tv' ],                    // ac-room (media box)
 		[ /(^|[-_])(laptop|pc)/, 'pc' ],
 		[ /print/, 'printer' ],
 		[ /phone/, 'phone' ],                // guest-phone, iphone-*

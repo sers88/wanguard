@@ -152,30 +152,30 @@ grep_ok() { # $1=label $2=ERE $3=file
 
 # ---------- fixtures ----------
 
-conf_std() { # freedom(vpn,up) + rostelecom(wan2,down) + proxy; 3 members
+conf_std() { # wan1(vpn,up) + wan2(wan2,down) + proxy; 3 members
 	cat > "$CONF" <<'EOF'
 config globals 'globals'
-	option no_mark '192.168.88.1'
+	option no_mark '192.168.200.1'
 
-config group 'freedom'
+config group 'wan1'
 	option type 'direct'
 	option iface 'vpn'
 
-config group 'rostelecom'
+config group 'wan2'
 	option type 'direct'
 	option iface 'wan2'
 
 config group 'proxy'
 	option type 'proxy'
 
-config member 'm_d8bbc1cc1771'
-	option name 'tower'
-	option mac 'd8:bb:c1:cc:17:71'
-	option group 'freedom'
+config member 'm_aabbccdde071'
+	option name 'server-a'
+	option mac 'aa:bb:cc:dd:ee:71'
+	option group 'wan1'
 
 config member 'm_11aa22bb33cc'
 	option mac '11:aa:22:bb:33:cc'
-	option group 'rostelecom'
+	option group 'wan2'
 
 config member 'm_998877665544'
 	option name 'ghost'
@@ -219,12 +219,12 @@ run_native GL grouplist
 # static-IP devices visible via ARP, complete entries online)
 reset_state; conf_std
 cat > /tmp/dhcp.leases <<'EOF'
-1792900000 aa:bb:cc:dd:ee:01 192.168.88.35 buddy-052
-1792900000 11:22:33:44:55:02 192.168.88.36 *
+1792900000 aa:bb:cc:dd:ee:01 192.168.200.35 desk-phone
+1792900000 11:22:33:44:55:02 192.168.200.36 *
 EOF
 arp_reset
-arp_entry 192.168.88.35 aa:bb:cc:dd:ee:01 br-lan stale # completes lease #1
-arp_entry 192.168.88.99 aa:bb:cc:dd:ee:99 br-lan stale # ARP-only device
+arp_entry 192.168.200.35 aa:bb:cc:dd:ee:01 br-lan stale # completes lease #1
+arp_entry 192.168.200.99 aa:bb:cc:dd:ee:99 br-lan stale # ARP-only device
 run_native D devices
 
 # WS wanstatus: full wand state (rtt/alive/since/forced) + the group
@@ -237,7 +237,7 @@ wand vpn.alive 2
 wand vpn.since 1000000000
 wand wan2.state down
 wand wan2.force fail
-uci add_list wanguard.freedom.backup_iface=rostelecom; uci commit wanguard
+uci add_list wanguard.wan1.backup_iface=wan2; uci commit wanguard
 run_native WS wanstatus
 
 # APL apply on a synced system: EXACTLY "in-sync" (the keepalive
@@ -250,7 +250,7 @@ run_native APL apply
 # wan2 is down in this fixture, the live resolve is impossible — the #24
 # degradation path)
 reset_state; conf_std; sync_apply
-wand freedom.flush wan2
+wand wan1.flush wan2
 wand wan2.addr 10.99.0.9
 : > "$CONNTRACKLOG"
 run_native FLE wan-flush
@@ -295,20 +295,20 @@ run_native DGE diag bogus
 
 # INM inspect by MAC: registered member, live iface up
 reset_state; conf_std; sync_apply
-run_native INM inspect d8:bb:c1:cc:17:71
+run_native INM inspect aa:bb:cc:dd:ee:71
 
 # INH/ING inspect by hostname; ING is the configured-vs-live divergence
-# case (rostelecom member, wan2 down: slot row shows live=down)
+# case (wan2 member, wan2 down: slot row shows live=down)
 reset_state; conf_std; sync_apply
 cat > /tmp/dhcp.leases <<'EOF'
-1792900000 d8:bb:c1:cc:17:71 192.168.88.10 tower
-1792900001 aa:bb:cc:dd:ee:99 192.168.88.99 freeloader
+1792900000 aa:bb:cc:dd:ee:71 192.168.200.10 server-a
+1792900001 aa:bb:cc:dd:ee:99 192.168.200.99 freeloader
 EOF
-run_native INH inspect tower
+run_native INH inspect server-a
 run_native ING inspect 11:aa:22:bb:33:cc
 
 # INU inspect ungrouped: leased but not registered — a VALID answer
-run_native INU inspect 192.168.88.99
+run_native INU inspect 192.168.200.99
 
 # INX inspect unresolvable: the contract error path (stderr, rc 1)
 run_native INX inspect nosuchdevice
@@ -394,7 +394,7 @@ for s in rules tables nft health devices events; do
 	has_line "DRP: section $s" "$(printf "section\t$s")" "$T/DRP.out"
 done
 has_line "DRP: sync row" "$(printf 'sync\tin-sync\tlast_apply=')" "$T/DRP.out"
-has_line "DRP: member row" "$(printf 'member\td8:bb:c1:cc:17:71\ttower\tfreedom\t')" "$T/DRP.out"
+has_line "DRP: member row" "$(printf 'member\taa:bb:cc:dd:ee:71\tserver-a\twan1\t')" "$T/DRP.out"
 if grep -q SUPERSECRET /etc/config/network && ! grep -q SUPERSECRET "$T/DRP.out"; then
 	ok "DRP: secrets gate (markers planted, none leaked)"
 else

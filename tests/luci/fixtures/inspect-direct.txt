@@ -1,7 +1,7 @@
-device	work-pc
+device	workstation-a
 mac	aa:bb:cc:dd:ee:02
-name	work-pc
-ip	192.168.88.58
+name	workstation-a
+ip	192.168.200.58
 online	1
 group	work
 slot	direct	mark=100	table=400	prio=8000	configured=vpn	live=wg0

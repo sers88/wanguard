@@ -69,7 +69,7 @@ setup_two_wans() {
 	uci_set a.iface vpn
 	uci_set b.type direct
 	uci_set b.iface wan2
-	add_iface_dev vpn pptp-freedom
+	add_iface_dev vpn wan1-dev
 	add_iface_dev wan2 pppoe-wan2
 }
 
@@ -83,7 +83,7 @@ setup_three_wans() { # three direct groups on three ifaces (a=vpn, b=wan2, c=wan
 	uci_set b.iface wan2
 	uci_set c.type direct
 	uci_set c.iface wan3
-	add_iface_dev vpn pptp-freedom
+	add_iface_dev vpn wan1-dev
 	add_iface_dev wan2 pppoe-wan2
 	add_iface_dev wan3 pppoe-wan3
 }
@@ -484,16 +484,16 @@ assert_contains "T25 single suffixed tag" "$line" 'wg:p1:m300:d'
 reset_router
 uci add_list wanguard.globals.lan_device=br-lan
 uci add_list wanguard.globals.lan_device=br-lan.10
-printf '1000000000 aa:bb:cc:00:00:01 192.168.88.5 dev-a\n' > /tmp/dhcp.leases
+printf '1000000000 aa:bb:cc:00:00:01 192.168.200.5 dev-a\n' > /tmp/dhcp.leases
 cat > "$TMP/arp" <<EOF
 IP address  HW type  Flags  HW address  Mask  Device
-192.168.88.5      0x1     0x2  aa:bb:cc:00:00:01  *  br-lan
+192.168.200.5      0x1     0x2  aa:bb:cc:00:00:01  *  br-lan
 192.168.10.7      0x1     0x2  aa:bb:cc:00:00:02  *  br-lan.10
 192.168.10.8      0x1     0x2  aa:bb:cc:00:00:03  *  br-lan.99
 EOF
 out=$(WANGUARD_ARP="$TMP/arp" sh "$WG" devices)
 r1=$(echo "$out" | grep '^aa:bb:cc:00:00:01' | awk -F'\t' '{print $2, $3, $4}')
-assert_eq "T26 lease + online on br-lan" "$r1" "192.168.88.5 dev-a 1"
+assert_eq "T26 lease + online on br-lan" "$r1" "192.168.200.5 dev-a 1"
 r2=$(echo "$out" | grep '^aa:bb:cc:00:00:02' | awk -F'\t' '{print $2, $3, $4}')
 assert_eq "T26 arp-only online on br-lan.10" "$r2" "192.168.10.7 - 1"
 r3=$(echo "$out" | grep '^aa:bb:cc:00:00:03' | awk -F'\t' '{print $4}')

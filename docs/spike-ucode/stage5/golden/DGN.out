@@ -11,13 +11,13 @@ table inet wanguard {
 		flags interval
 	}
 
-	set mac_freedom {
+	set mac_wan1 {
 		type ether_addr
 		flags interval
-		elements = { d8:bb:c1:cc:17:71 }
+		elements = { aa:bb:cc:dd:ee:71 }
 	}
 
-	set mac_rostelecom {
+	set mac_wan2 {
 		type ether_addr
 		flags interval
 		elements = { 11:aa:22:bb:33:cc }
@@ -26,13 +26,13 @@ table inet wanguard {
 	set no_mark {
 		type ipv4_addr
 		flags interval
-		elements = { 192.168.88.1 }
+		elements = { 192.168.200.1 }
 	}
 	chain marking {
 		type filter hook prerouting priority mangle; policy accept;
 		iifname "br-lan" ether saddr @mac_proxy meta l4proto != tcp ip daddr != @local_v4 ip daddr != @no_mark meta mark set 300 comment "wg:proxy:m300"
-		iifname "br-lan" ether saddr @mac_freedom ip daddr != @local_v4 ip daddr != @no_mark meta mark set 100 comment "wg:freedom:m100"
-		iifname "br-lan" ether saddr @mac_rostelecom ip daddr != @local_v4 ip daddr != @no_mark meta mark set 200 comment "wg:rostelecom:m200"
+		iifname "br-lan" ether saddr @mac_wan1 ip daddr != @local_v4 ip daddr != @no_mark meta mark set 100 comment "wg:wan1:m100"
+		iifname "br-lan" ether saddr @mac_wan2 ip daddr != @local_v4 ip daddr != @no_mark meta mark set 200 comment "wg:wan2:m200"
 	}
 
 	chain redir {

@@ -2197,8 +2197,8 @@ function deviceRows() {
 	return rows;
 }
 
-/* numeric IP compare, octet-wise (192.168.88.201 sorts AFTER
- * 192.168.88.58 — a plain string compare gets this wrong) */
+/* numeric IP compare, octet-wise (192.168.200.201 sorts AFTER
+ * 192.168.200.58 — a plain string compare gets this wrong) */
 function ipCompare(a, b) {
 	var A = String(a || '').split('.'), B = String(b || '').split('.');
 	for (var i = 0; i < 4; i++) {

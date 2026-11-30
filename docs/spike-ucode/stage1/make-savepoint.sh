@@ -189,9 +189,9 @@ cat <<'CHECK'
 VERIFY NOW (battery 5/5 from the client):
   1. telegram   -> 302
   2. example.com -> 200
-  3. nslookup 192.168.88.1  (LAN DNS)
+  3. nslookup 192.168.1.1  (LAN DNS)
   4. SSH to the router
-  5. nslookup ya.ru 8.8.8.8  (UDP through egress)
+  5. nslookup example.org 8.8.8.8  (UDP through egress)
 wanstatus must show ANCHORS 3/3 and groups on their home egress.
 If anything is red: keep the service STOPPED (/etc/init.d/wanguard stop)
 and escalate (issue #30 window, rollback ladder L4 = failsafe 192.168.1.1).
