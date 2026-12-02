@@ -257,6 +257,25 @@ wanguard groupset <name> -label V [-color V] [-description V]   #42 metadata
                                     orange/gray; no apply — UI-only data)
 wanguard devset <mac> <type|->      #43 device type override for the board icons
                                     (watch/tv/pc/printer/phone/tablet/generic)
+wanguard segset <mac> <segment|-> [ip]   #121 LAN segment label for a member
+                                    (isolated|guest; '-' clears segment+ip) +
+                                    runs segapply; ip = the static lease address
+wanguard segapply                   #121 render /etc/config/dhcp `config host`
+                                    static leases (named wg_host_<hexmac>, OWNED —
+                                    foreign leases untouched) from members with
+                                    segment+ip; dnsmasq resolves the iface by
+                                    subnet, so no segment->iface map exists.
+                                    Commit + reload only on change; prints
+                                    exactly `in-sync` otherwise. A SEPARATE
+                                    command on purpose: `apply` stays the frozen
+                                    data plane the keepalive re-renders every
+                                    10 s; LuCI Save&Apply runs segapply right
+                                    after apply. devices/inspect expose the
+                                    segment additively (6th TAB column /
+                                    segment+lease rows). fw4 access rules
+                                    (pinholes/trust lists) stay MANUAL — they
+                                    are per-pair owner decisions, not
+                                    per-device renderables
 wanguard groupdel <name>                 delete empty group + apply
 wanguard events [N]                 #44 event ring tail (default 20): unix-ts,
                                     code, detail (TAB; ucode-only). Codes:

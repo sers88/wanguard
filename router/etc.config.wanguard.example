@@ -79,6 +79,14 @@ config member 'm_001122334477'
 	# optional device type override (#43, board icons only; empty = the
 	# hostname heuristic decides; write via: wanguard devset <mac> <type|->):
 	# option devtype 'laptop'   # watch|tv|pc|printer|phone|tablet|generic
+	# LAN segment label (#121, management-plane only — the data plane
+	# covers segmented members via globals.lan_device already):
+	# option segment 'isolated' # isolated|guest (board chip, inspect rows)
+	# option ip '192.168.200.20'  # lease address; with segment set, the
+	#   `wanguard segapply` render writes a /etc/config/dhcp `config host`
+	#   section (named wg_host_<mac>, owned — never touches foreign leases;
+	#   dnsmasq reload only on change). Set via: wanguard segset <mac>
+	#   <segment|-> [ip]. fw4 access rules (pinholes/trust) stay manual.
 
 # Legacy (pre-#13): the `config wan 'wan'` section is no longer used by the
 # current code; remove manually after migrating:

@@ -1169,6 +1169,146 @@ assert_eq "DT4 4-column prefix byte-identical to the sh reference" "$out_uc" "$o
 assert_contains "DT4 sanity: sh actually printed rows" "$out_sh" "aa:bb:cc:dd:ee:01	192.168.200.35	watch-room	0"
 
 echo
+echo "== #121: LAN segments (segset / segapply / devices SEGMENT / inspect) =="
+#
+# Management-plane metadata in the devtype/#43 style: member `option
+# segment` + `option ip`, rendered into /etc/config/dhcp by `segapply`
+# (owned wg_host_<hexmac> sections only; commit + dnsmasq reload only on
+# change). devices gained the ADDITIVE 6th TAB column (frozen contract =
+# the 5-column prefix); inspect gains segment/lease rows ONLY for
+# segmented members. fw4 access rules stay manual by design.
+
+sg_leases() {
+	cat > /tmp/dhcp.leases <<'EOF'
+1700000001 aa:bb:cc:dd:ee:a1 192.168.200.35 seg-cam
+1700000002 aa:bb:cc:dd:ee:b2 192.168.200.36 plain-dev
+EOF
+}
+
+sg_member() { # register aa:bb:cc:dd:ee:a1 in group a (no segment yet)
+	uci set wanguard.m_a1=member
+	uci set wanguard.m_a1.name='seg-cam'
+	uci set wanguard.m_a1.mac='aa:bb:cc:dd:ee:a1'
+	uci set wanguard.m_a1.group='a'
+	uci commit wanguard
+}
+
+# --- SG1: segset validation ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+out=$(cli segset aa:bb:cc:dd:ee:a1 mystery); rc=$?
+assert_contains "SG1 unknown segment rejected" "$out" "unknown segment: 'mystery' (segments: guest isolated; '-' clears)"
+assert_rc "SG1 rc=1" "$rc" "1"
+out=$(cli segset aa:bb:cc:dd:ee:a1 isolated 999.1.1.1); rc=$?
+assert_contains "SG1 bad ip rejected" "$out" "invalid ip: '999.1.1.1'"
+assert_rc "SG1 bad ip rc=1" "$rc" "1"
+out=$(cli segset aa:bb:cc:dd:ee:99 isolated)
+assert_contains "SG1 unregistered mac rejected" "$out" "aa:bb:cc:dd:ee:99 not registered"
+out=$(cli segset zz isolated)
+assert_contains "SG1 invalid mac rejected" "$out" "invalid mac: zz"
+
+# --- SG2: segset renders the lease (auto segapply), idempotent re-run ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+out=$(cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.20)
+assert_contains "SG2 set confirmation" "$out" "device aa:bb:cc:dd:ee:a1 segment set: isolated (lease 192.168.201.20)"
+assert_contains "SG2 lease rendered" "$out" "segment lease added: aa:bb:cc:dd:ee:a1 -> 192.168.201.20 (wg_host_aabbccddeea1)"
+assert_contains "SG2 applied verdict" "$out" "applied"
+case "$(cat /etc/config/dhcp)" in
+	*"config host 'wg_host_aabbccddeea1'"*) ok "SG2 dhcp section committed" ;;
+	*)	bad "SG2 dhcp section committed" "section absent" "*config host 'wg_host_aabbccddeea1'*" ;;
+esac
+assert_contains "SG2 dhcp lease bytes" "$(cat /etc/config/dhcp)" "option ip '192.168.201.20'"
+out=$(cli segapply)
+assert_eq "SG2 re-run is in-sync" "$out" "in-sync"
+
+# --- SG3: lease update on ip change; '-' clears both + removes the lease ---
+out=$(cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.99)
+assert_contains "SG3 lease updated" "$out" "segment lease updated: aa:bb:cc:dd:ee:a1 -> 192.168.201.99 (wg_host_aabbccddeea1)"
+assert_contains "SG3 dhcp carries the new ip" "$(cat /etc/config/dhcp)" "option ip '192.168.201.99'"
+out=$(cli segset aa:bb:cc:dd:ee:a1 -)
+assert_contains "SG3 clear confirmation" "$out" "device aa:bb:cc:dd:ee:a1 segment cleared"
+assert_contains "SG3 lease removed" "$out" "segment lease removed: wg_host_aabbccddeea1"
+if grep -q wg_host_ /etc/config/dhcp; then
+	bad "SG3 no wg_host_ leftovers" "wg_host_ still present" "gone"
+else
+	ok "SG3 no wg_host_ leftovers"
+fi
+assert_eq "SG3 follow-up segapply: in-sync" "$(cli segapply)" "in-sync"
+
+# --- SG4: foreign dhcp leases are never touched ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+cat >> /etc/config/dhcp <<'EOF'
+
+config host
+	option name 'manual-box'
+	option mac 'aa:bb:cc:dd:ee:f9'
+	option ip '192.168.200.77'
+EOF
+cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.20 >/dev/null
+assert_contains "SG4 foreign lease survives" "$(cat /etc/config/dhcp)" "option mac 'aa:bb:cc:dd:ee:f9'"
+assert_contains "SG4 foreign lease ip survives" "$(cat /etc/config/dhcp)" "option ip '192.168.200.77'"
+cli segset aa:bb:cc:dd:ee:a1 - >/dev/null
+assert_contains "SG4 foreign lease survives the cleanup too" "$(cat /etc/config/dhcp)" "option mac 'aa:bb:cc:dd:ee:f9'"
+
+# --- SG5: segment without a valid ip -> warning, no lease, still rc 0 ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+uci set wanguard.m_a1.segment='isolated'
+uci commit wanguard
+out=$(cli segapply 2>&1); rc=$?
+assert_contains "SG5 no-ip warning" "$out" "has segment 'isolated' but no valid ip"
+assert_contains "SG5 no lease rendered" "$out" "in-sync"
+assert_rc "SG5 rc=0 (visible, not fatal)" "$rc" "0"
+out=$(cli segset aa:bb:cc:dd:ee:a1 guest)
+assert_contains "SG5 no-ip confirmation hint" "$out" "segment set: guest (no lease ip"
+assert_contains "SG5 devices still shows the label" "$(cli devices | grep aa:bb:cc:dd:ee:a1 | cut -f6)" "guest"
+
+# --- SG6: devices SEGMENT column (additive; '-' for plain/unregistered) ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+uci set wanguard.m_b2=member
+uci set wanguard.m_b2.name='plain-dev'
+uci set wanguard.m_b2.mac='aa:bb:cc:dd:ee:b2'
+uci set wanguard.m_b2.group='a'
+uci commit wanguard
+cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.20 >/dev/null
+assert_eq "SG6 segmented member col6" "$(cli devices | grep aa:bb:cc:dd:ee:a1 | cut -f6)" "isolated"
+assert_eq "SG6 plain member col6" "$(cli devices | grep aa:bb:cc:dd:ee:b2 | cut -f6)" "-"
+assert_eq "SG6 type column intact (col5)" "$(cli devices | grep aa:bb:cc:dd:ee:a1 | cut -f5)" "generic"
+assert_contains "SG6 frozen 5-column prefix intact" "$(cli devices | grep aa:bb:cc:dd:ee:a1 | cut -f1-5)" "aa:bb:cc:dd:ee:a1	192.168.200.35	seg-cam	0	generic"
+
+# --- SG7: inspect segment/lease rows only for segmented members ---
+assert_contains "SG7 segmented inspect rows" "$(cli inspect aa:bb:cc:dd:ee:a1)" "segment	isolated"
+assert_contains "SG7 lease row" "$(cli inspect aa:bb:cc:dd:ee:a1)" "lease	192.168.201.20"
+if cli inspect aa:bb:cc:dd:ee:b2 | grep -q '^segment'; then
+	bad "SG7 plain member has no segment rows" "segment row present" "absent"
+else
+	ok "SG7 plain member has no segment rows"
+fi
+
+# --- SG8: committed UCI bytes (segment+ip set; '-' clears both) ---
+uci show wanguard.m_a1.segment >/dev/null 2>&1 && ok "SG8 segment option present" || bad "SG8 segment option present" "absent" "present"
+uci show wanguard.m_a1.ip >/dev/null 2>&1 && ok "SG8 ip option present" || bad "SG8 ip option present" "absent" "present"
+cli segset aa:bb:cc:dd:ee:a1 - >/dev/null
+if uci -q show wanguard.m_a1.segment 2>/dev/null || uci -q show wanguard.m_a1.ip 2>/dev/null; then
+	bad "SG8 both options cleared" "options remain" "gone"
+else
+	ok "SG8 both options cleared"
+fi
+
+echo
 echo "== #44/#45: diagnostics data plane (events / syncstatus / diag / inspect / diag-report) =="
 #
 # The ring and the probes are ucode-only (groupmeta precedent): no sh

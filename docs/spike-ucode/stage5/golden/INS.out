@@ -1,0 +1,11 @@
+device	aa:bb:cc:dd:ee:10
+mac	aa:bb:cc:dd:ee:10
+name	-
+ip	-
+online	0
+group	wan1
+segment	isolated
+lease	192.168.201.20
+slot	direct	mark=100	table=400	prio=8100	configured=vpn	live=eth1
+set	mac_wan1	member
+rule	marking	wg:wan1:m100	handle=5

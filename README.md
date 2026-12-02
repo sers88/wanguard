@@ -31,6 +31,11 @@ per-group routing tables: default dev <iface> + backup default metric 200
 - **Board-first overview (#47)**: search by name/IP/MAC, an "Online
   only" switch, per-column route chips, a pending-changes footer; the
   List view deep-links to the Devices page.
+- **LAN segments (#121)**: label a member `isolated`/`guest` (board/table
+  chips, `inspect` rows, devices SEGMENT column) and let
+  `wanguard segapply` render the matching `/etc/config/dhcp` static
+  lease (owned `wg_host_*` sections only, dnsmasq reload on change).
+  Firewall access rules stay manual by design.
   Diagnostics page — `wanguard events [N]` (tmpfs event ring: apply/drift/
   failover/flush), `wanguard syncstatus`, `wanguard diag`, `wanguard
   inspect <device>`, and a secrets-free `wanguard diag-report`. See

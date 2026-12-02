@@ -216,16 +216,44 @@ reset_state; conf_std; sync_apply
 run_native GL grouplist
 
 # D devices: leases + ARP merge (LuCI parseDevices(): mac\tip\tname\tonline;
-# static-IP devices visible via ARP, complete entries online)
+# static-IP devices visible via ARP, complete entries online). #121: the
+# 6th TAB column SEGMENT rides on a segmented member with a lease ('-' on
+# plain/unregistered rows; the frozen contract is the 5-column prefix).
 reset_state; conf_std
+cat >> "$CONF" <<'EOF'
+
+config member 'm_aabbccdde010'
+	option name 'seg-cam'
+	option mac 'aa:bb:cc:dd:ee:10'
+	option group 'wan1'
+	option segment 'isolated'
+	option ip '192.168.201.20'
+EOF
 cat > /tmp/dhcp.leases <<'EOF'
 1792900000 aa:bb:cc:dd:ee:01 192.168.200.35 desk-phone
 1792900000 11:22:33:44:55:02 192.168.200.36 *
+1792900000 aa:bb:cc:dd:ee:10 192.168.201.20 seg-cam
 EOF
 arp_reset
 arp_entry 192.168.200.35 aa:bb:cc:dd:ee:01 br-lan stale # completes lease #1
 arp_entry 192.168.200.99 aa:bb:cc:dd:ee:99 br-lan stale # ARP-only device
 run_native D devices
+
+# INS inspect of a segmented member (#121): the segment/lease rows follow
+# the group row; members WITHOUT a segment keep the byte-frozen output
+# (the IN* goldens below stay untouched — the rows are conditional).
+reset_state; conf_std
+cat >> "$CONF" <<'EOF'
+
+config member 'm_aabbccdde010'
+	option name 'seg-cam'
+	option mac 'aa:bb:cc:dd:ee:10'
+	option group 'wan1'
+	option segment 'isolated'
+	option ip '192.168.201.20'
+EOF
+sync_apply
+run_native INS inspect aa:bb:cc:dd:ee:10
 
 # WS wanstatus: full wand state (rtt/alive/since/forced) + the group
 # table with home/current/mode/backup order (SINCE via the date stub =

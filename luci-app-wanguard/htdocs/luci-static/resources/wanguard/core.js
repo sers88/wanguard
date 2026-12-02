@@ -465,6 +465,8 @@ var BOARD_CSS = [
 	".wg-error p { margin:.2em 0; }",
 	".wg-empty { opacity:.55; text-align:center; padding:1.2em 0; }",
 	".wg-label { opacity:.55; font-size:.82em; margin-left:.4em; }",
+	"/* #121: LAN segment chip (board cards + devices table) */",
+	".wg-segchip { display:inline-block; margin-left:.5em; padding:0 .45em; border:1px solid #b45309; border-radius:8px; font-size:.72em; color:#b45309; background:rgba(180,83,9,.08); vertical-align:middle; white-space:nowrap; }",
 	"/* #48: devices table page */",
 	".wg-dtable-wrap { overflow-x:auto; margin:.5em 0; }",
 	".wg-dtable { width:100%; border-collapse:collapse; }",
@@ -537,14 +539,14 @@ function parseLeases(out) {
 
 function parseDevices(out) {
 	/* `wanguard devices` (issue #14): mac<TAB>ip<TAB>name<TAB>online
-	 * [<TAB>type since the #43 CLI], merged leases+ARP — includes
-	 * static-IP clients. type stays '' on the old 4-column CLI
-	 * (degradation: no icon, current behavior otherwise). */
+	 * [<TAB>type since the #43 CLI][<TAB>segment since #121], merged
+	 * leases+ARP — includes static-IP clients. type/segment stay '' on
+	 * older CLIs (degradation: no icon/chip, current behavior otherwise). */
 	return (out || '').split('\n').map(function(line) {
 		var f = line.split('\t');
 		if (f.length < 4)
 			return null;
-		return { mac: f[0], ip: (f[1] == '-' ? '' : f[1]), name: (f[2] == '-' ? '' : f[2]), online: (f[3] == '1'), type: (f.length >= 5) ? f[4] : '' };
+		return { mac: f[0], ip: (f[1] == '-' ? '' : f[1]), name: (f[2] == '-' ? '' : f[2]), online: (f[3] == '1'), type: (f.length >= 5 && f[4] != '-') ? f[4] : '', segment: (f.length >= 6 && f[5] != '-') ? f[5] : '' };
 	}).filter(function(d) { return d && normalizeMac(d.mac); });
 }
 
@@ -720,7 +722,8 @@ function findMember(mac) {
 	var out = null;
 	(uci.sections('wanguard', 'member') || []).some(function(mm) {
 		if (normalizeMac(mm.mac) == mac) {
-			out = { sid: mm['.name'], group: mm.group || '' };
+			out = { sid: mm['.name'], group: mm.group || '',
+				segment: mm.segment || '', ip: mm.ip || '' }; /* #121 */
 			return true;
 		}
 		return false;
@@ -794,7 +797,10 @@ function buildCard(it, inGroup) {
 		E('div', { 'class': 'wg-card-row' }, [
 			it.type ? typeIcon(it.type) : E([]), /* #43: board icon */
 			E('div', { 'class': 'wg-card-main' }, [
-				E('div', { 'class': 'wg-name' }, [ it.name || it.ip || it.mac ]),
+				E('div', { 'class': 'wg-name' }, [
+					it.name || it.ip || it.mac,
+					it.segment ? segChip(it.segment) : E([]) /* #121 */
+				]),
 				E('div', { 'class': 'wg-ip' }, [ it.ip || '—' ]),
 				E('div', { 'class': 'wg-status ' + (it.online ? 'wg-on' : 'wg-off') },
 					[ (it.online ? '● ' : '○ ') + (it.online ? _('Online') : _('Offline')) ])
@@ -1040,7 +1046,8 @@ function buildBoard() {
 					name: mm.name || d.name || '',
 					ip: d.ip || '',
 					online: !!d.online,
-					type: d.type || ''
+					type: d.type || '',
+					segment: mm.segment || '' /* #121 */
 				};
 			})
 			.sort(function(a, b) {
@@ -1170,6 +1177,58 @@ function stageAssign(mac, target) {
 		return 'remove';
 	}
 	return '';
+}
+
+/* ---------- #121: LAN segments (member label + dhcp lease render) ---------- */
+
+var SEGMENT_TYPES = [ [ 'isolated', 'Isolated' ], [ 'guest', 'Guest' ] ];
+
+function segLabel(s) {
+	for (var i = 0; i < SEGMENT_TYPES.length; i++)
+		if (SEGMENT_TYPES[i][0] == s)
+			return _(SEGMENT_TYPES[i][1]);
+	return s || '';
+}
+
+/* the small board/table badge: "Isolated" / "Guest" */
+function segChip(s) {
+	return E('span', { 'class': 'wg-segchip', 'title': _('LAN segment') },
+		[ segLabel(s) ]);
+}
+
+/* strict dotted quad, each octet 0..255 — mirrors wand.uc valid_ipv4() */
+function validSegmentIp(s) {
+	var f = String(s || '').split('.');
+	if (f.length != 4)
+		return false;
+	for (var i = 0; i < 4; i++) {
+		if (!/^[0-9]{1,3}$/.test(f[i]))
+			return false;
+		if (parseInt(f[i], 10) > 255)
+			return false;
+	}
+	return true;
+}
+
+/* stage the member's segment label (+ lease ip); '' = clear both.
+ * Plain UCI like stageAssign — the CLI's `wanguard segapply` (run by
+ * Save&Apply after `apply`) turns it into the /etc/config/dhcp lease. */
+function stageSegment(mac, seg, ip) {
+	var mm = findMember(mac);
+	if (!mm)
+		return '';
+	if (seg) {
+		uci.set('wanguard', mm.sid, 'segment', seg);
+		if (validSegmentIp(ip))
+			uci.set('wanguard', mm.sid, 'ip', ip);
+		else
+			uci.remove('wanguard', mm.sid, 'ip');
+	}
+	else {
+		uci.remove('wanguard', mm.sid, 'segment');
+		uci.remove('wanguard', mm.sid, 'ip');
+	}
+	return 'segment';
 }
 
 function doApply(mac, target) {
@@ -2186,13 +2245,19 @@ function deviceRows() {
 	var known = knownMacMap();
 	var rows = (state.inventory || []).map(function(d) {
 		return { mac: d.mac, name: d.name || '', ip: d.ip || '',
-			online: !!d.online, type: d.type || '', group: known[d.mac] || '' };
+			online: !!d.online, type: d.type || '', group: known[d.mac] || '',
+			segment: '' };
 	});
 	(uci.sections('wanguard', 'member') || []).forEach(function(m) {
 		var mac = normalizeMac(m.mac);
 		if (mac && !rows.some(function(r) { return r.mac == mac; }))
 			rows.push({ mac: mac, name: m.name || '', ip: '', online: false,
-				type: '', group: m.group || '' });
+				type: '', group: m.group || '', segment: m.segment || '' });
+		else if (mac)
+			rows.forEach(function(r) { /* #121: label rides on the member */
+				if (r.mac == mac)
+					r.segment = m.segment || '';
+			});
 	});
 	return rows;
 }
@@ -2336,7 +2401,8 @@ function devRow(r, gmap) {
 		E('td', { 'class': 'wg-dcheck' }, [ cb ]),
 		E('td', {}, [
 			r.type ? typeIcon(r.type) : E([]),
-			E('span', { 'class': 'wg-devname' }, [ label ])
+			E('span', { 'class': 'wg-devname' }, [ label ]),
+			r.segment ? segChip(r.segment) : E([]) /* #121 */
 		]),
 		E('td', {}, [ r.ip || '—' ]),
 		E('td', {}, (g ? [
@@ -2617,6 +2683,53 @@ function buildDeviceDrawer(mac) {
 	else
 		routeLine = E('span', { 'class': 'wg-unassigned' }, [ '—' ]);
 
+	/* #121: segment label + lease ip. The lease itself is rendered by
+	 * `wanguard segapply` (Save&Apply runs it after `apply`); here only
+	 * the plain UCI options are staged. Requires membership (the lease
+	 * hangs off a member section; cmd_add always creates one). */
+	var mm = findMember(mac);
+	var segSel = E('select', { 'class': 'cbi-input-select', 'data-wg': 'drawer-segment' });
+	segSel.appendChild(E('option', { 'value': '' }, [ _('None') ]));
+	SEGMENT_TYPES.forEach(function(s) {
+		segSel.appendChild(E('option', { 'value': s[0] }, [ _(s[1]) ]));
+	});
+	segSel.value = mm ? (mm.segment || '') : '';
+	segSel.disabled = drift || state.busy || !mm;
+	if (!mm)
+		segSel.title = _('Register the device in a group first');
+	segSel.addEventListener('change', function() {
+		var cur = (findMember(mac) || { segment: '' }).segment || '';
+		if (cur == segSel.value)
+			return;
+		stageSegment(mac, segSel.value, segIpInput.value);
+		state.devTable.drawerDirty = true;
+		rebuildDevicesPage();
+	});
+
+	var segIpInput = E('input', {
+		'type': 'text', 'class': 'cbi-input-text', 'data-wg': 'drawer-seg-ip',
+		'placeholder': '192.168.200.20',
+		'aria-label': _('Segment IP (static lease)'),
+		'value': mm ? (mm.ip || '') : ''
+	});
+	segIpInput.disabled = drift || state.busy || !mm || !segSel.value;
+	segIpInput.addEventListener('change', function() {
+		if (!segSel.value)
+			return;
+		var v = segIpInput.value.replace(/^\s+|\s+$/g, '');
+		if (v && !validSegmentIp(v)) {
+			ui.addNotification(null, E('p', {},
+				_('Invalid IP address — dotted quad, e.g. 192.168.200.20')), 'error');
+			segIpInput.value = (findMember(mac) || { ip: '' }).ip || '';
+			return;
+		}
+		var before = (findMember(mac) || { ip: '' }).ip || '';
+		if (v == before)
+			return;
+		stageSegment(mac, segSel.value, v);
+		state.devTable.drawerDirty = true;
+	});
+
 	var body = E('div', { 'class': 'wg-drawer', 'data-wg': 'drawer' }, [
 		E('h3', {}, [
 			E('button', {
@@ -2634,10 +2747,19 @@ function buildDeviceDrawer(mac) {
 		field(_('MAC address'), copyRow(mac)),
 		field(_('Group'), sel),
 		field(_('Configured route'), E('div', { 'data-wg': 'drawer-route' }, [ routeLine ])),
+		field(_('Segment'), segSel),
+		field(_('Segment IP (lease)'), segIpInput),
 		E('div', { 'class': 'wg-plate' }, [
 			_('Assignment reflects configuration, not a live traffic test.')
 		])
 	]);
+
+	/* #121: a segment without a valid lease ip renders the chip only —
+	 * say so before the user goes looking for the dhcp lease */
+	if (mm && segSel.value && !validSegmentIp(segIpInput.value))
+		body.appendChild(E('div', { 'class': 'wg-plate', 'data-wg': 'drawer-seg-hint' }, [
+			_('No valid segment IP — Save renders the chip only (no static DHCP lease).')
+		]));
 
 	if (drift)
 		body.appendChild(E('div', { 'class': 'wg-plate', 'data-wg': 'drawer-drift' }, [
@@ -2890,7 +3012,7 @@ function parseInspect(out) {
 	var ensure = function() {
 		if (!r)
 			r = { device: '', mac: '', name: '', ip: '', online: false,
-				group: '', note: '', slots: [], set: null, rules: [] };
+				group: '', segment: '', lease: '', note: '', slots: [], set: null, rules: [] };
 		return r;
 	};
 	(out || '').split('\n').forEach(function(line) {
@@ -2910,6 +3032,10 @@ function parseInspect(out) {
 			h.online = (f[1] == '1');
 		else if (f[0] == 'group')
 			h.group = f[1] || '';
+		else if (f[0] == 'segment') /* #121, only for segmented members */
+			h.segment = f[1] || '';
+		else if (f[0] == 'lease') /* #121 */
+			h.lease = f[1] || '';
 		else if (f[0] == 'note')
 			h.note = f.slice(1).join('\t');
 		else if (f[0] == 'slot') {
@@ -3848,17 +3974,29 @@ function buildLeasePanel() {
 }
 
 /* ---------- Save & Apply (footer button and lease-add): commit UCI via
- * the stock flow, then instantly reconcile nft/routes with `wanguard apply`.
- * `self` is the hosting view — this.super() resolves the stock flow. */
+ * the stock flow, then instantly reconcile nft/routes with `wanguard apply`
+ * and the segment leases with `wanguard segapply` (#121). `self` is the
+ * hosting view — this.super() resolves the stock flow. */
 function handleSaveApply(self, ev, mode) {
 	return self.super('handleSaveApply', [ ev, mode ]).then(function() {
 		return callWanguard('/usr/bin/wanguard', [ 'apply' ]).then(function(res) {
 			var out = ((res && res.stdout) || '').trim() || 'done';
-			ui.addNotification(null, E('p', {}, _('wanguard apply: %s').format(out)),
-				out === 'in-sync' ? 'info' : 'notice');
-			refreshStatus(state.statusNode);
+			/* #121: segment leases ride the same Save; an old CLI without
+			 * segapply degrades to 'done' (the chip still renders, the
+			 * dhcp lease waits for a CLI upgrade) */
+			return callWanguard('/usr/bin/wanguard', [ 'segapply' ]).then(function(res2) {
+				var out2 = ((res2 && res2.stdout) || '').trim() || 'done';
+				ui.addNotification(null, E('p', {},
+					(out2 == 'in-sync') ? _('wanguard apply: %s').format(out)
+						: _('wanguard apply: %s · segapply: %s').format(out, out2)),
+					(out === 'in-sync' && out2 === 'in-sync') ? 'info' : 'notice');
+			}, function() {
+				ui.addNotification(null, E('p', {}, _('wanguard segapply failed to run (ACL?)')), 'error');
+			});
 		}).catch(function() {
 			ui.addNotification(null, E('p', {}, _('wanguard apply failed to run (ACL?)')), 'error');
+		}).then(function() {
+			refreshStatus(state.statusNode);
 		});
 	});
 }
@@ -3897,6 +4035,11 @@ return L.Class.extend({
 	boardGroups: boardGroups,
 	parseLeases: parseLeases,
 	parseDevices: parseDevices,
+	SEGMENT_TYPES: SEGMENT_TYPES,
+	segLabel: segLabel,
+	segChip: segChip,
+	validSegmentIp: validSegmentIp,
+	stageSegment: stageSegment,
 	parseGrouplist: parseGrouplist,
 	parseWanstatus: parseWanstatus,
 	parseStatus: parseStatus,

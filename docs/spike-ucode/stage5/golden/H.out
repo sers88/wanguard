@@ -34,3 +34,11 @@ Diagnostics page and the header status badge):
                                 read-only diagnostics sections
   inspect <mac|ip|hostname>     one device: configured vs live
   diag-report                   full secrets-free report (LuCI download)
+
+#121 LAN segments (management-plane; the data plane already covers
+segmented members via globals.lan_device):
+  segset <mac> <segment|-> [ip] label a member isolated|guest ('-' clears
+                                segment and lease ip); runs segapply
+  segapply                      render /etc/config/dhcp static leases
+                                (wg_host_* sections, dnsmasq reload only on
+                                change); 'in-sync' when nothing to do

@@ -117,6 +117,29 @@
  *   - devset <mac> <type|-> writes that override (whitelist of types,
  *     err on unregistered MACs; no apply for the same reason).
  *
+ * LAN segments (#121, v1.6.0): member `option segment 'isolated'|'guest'`
+ * + `option ip` (the lease address) — management-plane metadata in the
+ * devtype/#43 style, the data plane needs nothing (segmented group
+ * members are already covered by the lan_device multi-iifname render,
+ * #113/#115). What the flag ADDS:
+ *   - segset <mac> <segment|-> [ip]: write/clear the label (+lease ip);
+ *     '-' clears both; runs segapply afterwards.
+ *   - segapply: renders /etc/config/dhcp `config host` static leases
+ *     (named wg_host_<hexmac> — foreign dhcp sections are never touched)
+ *     from members carrying segment+ip; dnsmasq resolves the interface
+ *     by subnet, so no segment->iface mapping exists. Commit + reload
+ *     only on change; prints exactly 'in-sync' when nothing changed.
+ *     A separate command (NOT part of apply): apply stays the frozen
+ *     byte-parity data plane the keepalive re-renders every 10 s; leases
+ *     are an explicit management action (LuCI Save&Apply runs it right
+ *     after apply).
+ *   - devices gained an ADDITIVE 6th TAB column SEGMENT ('-' = none,
+ *     frozen contract stays the 5-column prefix); inspect gains
+ *     segment/lease rows ONLY for segmented members (old CLIs' outputs
+ *     byte-stable). Access rules (fw4 pinholes/trust lists) stay manual
+ *     on purpose — they are per-pair owner decisions, not per-device
+ *     renderables.
+ *
  * Lab: docs/spike-lb/lab/ (topology of spike-ucode #30 + a lan bridge
  * with a client container; L1 render battery runs against THIS file —
  * the #38 acceptance vehicle `lab-up.sh up-prod`).
@@ -151,6 +174,12 @@ const GROUP_COLORS = { blue: 1, green: 1, purple: 1, orange: 1, gray: 1 };
 
 // device types (#43): the whitelist of `devset` / member `option devtype`
 const DEV_TYPES = { watch: 1, tv: 1, pc: 1, printer: 1, phone: 1, tablet: 1, generic: 1 };
+
+// LAN segments (#121): the whitelist of `segset` / member `option segment`;
+// the lease renders into /etc/config/dhcp under these OWNED section ids
+// (foreign host sections are never read or written)
+const SEGMENTS = { isolated: 1, guest: 1 };
+const SEG_LEASE_PREFIX = 'wg_host_';
 
 // ---------- state file helpers ----------
 
@@ -1537,6 +1566,130 @@ function cmd_devset(mac_raw, t) { // #43: write/clear the devtype override
 	// no apply: devtype is board-decoration only, the render never reads it
 }
 
+// ---------- #121: LAN segments (member label + dhcp lease render) ----------
+
+function valid_ipv4(s) { // strict dotted quad, each octet 0..255
+	if (match('' + s, /^[0-9]{1,3}(\.[0-9]{1,3}){3}$/) == null)
+		return false;
+	for (let o in split('' + s, '.'))
+		if (+o > 255)
+			return false;
+	return true;
+}
+
+function member_segment(mac) { // registered member's { segment, ip } | null (#121)
+	for (let sid in member_ids()) {
+		if (normalize_mac(get_member_opt(sid, 'mac')) != mac)
+			continue;
+		let seg = get_member_opt(sid, 'segment');
+		if (!(seg in SEGMENTS))
+			return null;
+		return { segment: seg, ip: get_member_opt(sid, 'ip') };
+	}
+	return null;
+}
+
+function cmd_segapply() { // #121: render /etc/config/dhcp static leases from
+	// segmented members. Desired state = one `config host` per member with
+	// segment+ip, section id wg_host_<hexmac>; live state = the same ids in
+	// dhcp. Foreign sections are invisible to this diff (render model: UCI
+	// wanguard is the single source of truth for wg_host_*; a manual edit
+	// there is repaired by the next segapply). Commit + dnsmasq reload only
+	// on change; exactly 'in-sync' otherwise (the apply output contract).
+	// NB: defined BEFORE cmd_segset — ucode hoisting гочи (definition
+	// strictly precedes use), caught live a fourth time on 02.12.
+	if (!fs.access('/etc/config/dhcp'))
+		fail('/etc/config/dhcp not found (no dnsmasq?) — lease render skipped');
+	let have = {};
+	cursor.foreach('dhcp', 'host', (s) => {
+		if (match(s['.name'], /^wg_host_[0-9a-f]{12}$/) == null)
+			return; // foreign lease (manual / LuCI DHCP page): never touched
+		have[s['.name']] = { name: '' + (s.name ?? ''), mac: '' + (s.mac ?? ''),
+			ip: '' + (s.ip ?? '') };
+	});
+	let changed = 0;
+	for (let sid in member_ids()) {
+		let mac = normalize_mac(get_member_opt(sid, 'mac'));
+		let seg = get_member_opt(sid, 'segment');
+		if (mac == null || !(seg in SEGMENTS))
+			continue;
+		let ip = get_member_opt(sid, 'ip');
+		if (!valid_ipv4(ip)) {
+			warn(`wanguard: member '${get_member_opt(sid, 'name')}' (${mac}) has segment '${seg}' but no valid ip — no lease rendered (set one: wanguard segset ${mac} ${seg} <ip>)\n`);
+			continue;
+		}
+		let id = SEG_LEASE_PREFIX + replace(mac, /:/g, '');
+		let name = get_member_opt(sid, 'name');
+		let h = have[id];
+		if (h == null) {
+			cursor.set('dhcp', id, 'host');
+			if (name != '')
+				cursor.set('dhcp', id, 'name', name);
+			cursor.set('dhcp', id, 'mac', mac);
+			cursor.set('dhcp', id, 'ip', ip);
+			msg(`segment lease added: ${mac} -> ${ip} (${id})`);
+			changed++;
+		}
+		else if (h.mac != mac || h.ip != ip || h.name != name) {
+			if (name != '')
+				cursor.set('dhcp', id, 'name', name);
+			else if (h.name != '')
+				cursor.delete('dhcp', id, 'name');
+			cursor.set('dhcp', id, 'mac', mac);
+			cursor.set('dhcp', id, 'ip', ip);
+			msg(`segment lease updated: ${mac} -> ${ip} (${id})`);
+			changed++;
+		}
+		delete have[id];
+	}
+	for (let id in have) { // leftovers = the member lost its segment/ip
+		cursor.delete('dhcp', id);
+		msg(`segment lease removed: ${id}`);
+		changed++;
+	}
+	if (changed == 0) {
+		msg('in-sync');
+		return;
+	}
+	try {
+		cursor.save('dhcp');
+		cursor.commit('dhcp');
+	}
+	catch (e) {
+		fail('uci commit dhcp failed');
+	}
+	if (sh_rc('test -x /etc/init.d/dnsmasq') == 0 &&
+	    sh_rc('/etc/init.d/dnsmasq reload >/dev/null 2>&1') != 0)
+		warn('wanguard: dnsmasq reload failed — the lease applies on the next dnsmasq reload\n');
+	msg('applied');
+}
+
+function cmd_segset(mac_raw, seg, ip) { // #121: write/clear the segment label
+	let mac = normalize_mac(mac_raw);     // (+ the lease ip); '-' clears both
+	if (mac == null)
+		fail(`invalid mac: ${mac_raw}`);
+	let sid = find_by_mac(mac);
+	if (sid == null)
+		fail(`${mac} not registered (use: wanguard add ${mac} <group> [name])`);
+	if (seg == '-') {
+		cursor.delete(CONF, sid, 'segment');
+		cursor.delete(CONF, sid, 'ip');
+		uci_commit();
+		msg(`device ${mac} segment cleared`);
+		return cmd_segapply();
+	}
+	if (!(seg in SEGMENTS))
+		fail(`unknown segment: '${seg}' (segments: ${join(' ', sort(keys(SEGMENTS)))}; '-' clears)`);
+	if (ip != null && ip != '' && !valid_ipv4(ip))
+		fail(`invalid ip: '${ip}' (dotted quad, e.g. 192.168.200.35)`);
+	cursor.set(CONF, sid, 'segment', seg);
+	if (ip != null && ip != '')
+		cursor.set(CONF, sid, 'ip', ip);
+	uci_commit();
+	msg(`device ${mac} segment set: ${seg}${(ip != null && ip != '') ? ` (lease ${ip})` : ' (no lease ip — set one to render the static lease)'}`);
+	return cmd_segapply();
+}
+
 function lan_inventory() { // leases + ARP merge -> { order, ip, name,
 	// online } maps keyed by MAC (the cmd_devices source, shared with
 	// `inspect` #45). leases give name/ip, ARP gives online (complete
@@ -1584,18 +1737,22 @@ function lan_inventory() { // leases + ARP merge -> { order, ip, name,
 }
 
 function cmd_devices() { // LAN clients for the LuCI board (issue #14)
-	// prints: mac<TAB>ip<TAB>name<TAB>online<TAB>type. TYPE (#43) is
-	// ADDITIVE: the frozen contract is the 4-column prefix; type = member
-	// `option devtype` override > hostname heuristic > generic (ARP-only
-	// has no name).
+	// prints: mac<TAB>ip<TAB>name<TAB>online<TAB>type<TAB>segment. TYPE
+	// (#43) and SEGMENT (#121) are ADDITIVE: the frozen contract is the
+	// 4-column prefix; type = member override > hostname heuristic >
+	// generic (ARP-only has no name); segment = member `option segment`,
+	// '-' when unset or unregistered.
 	let inv = lan_inventory();
 	let dv = member_devtypes(); // override > heuristic > generic (#43)
-	for (let mac in inv.order)
-		printf('%s\t%s\t%s\t%d\t%s\n', mac,
+	for (let mac in inv.order) {
+		let sv = member_segment(mac); // #121
+		printf('%s\t%s\t%s\t%d\t%s\t%s\n', mac,
 			(mac in inv.ip) ? inv.ip[mac] : '-',
 			(mac in inv.name) ? inv.name[mac] : '-',
 			(mac in inv.online) ? 1 : 0,
-			dv[mac] ?? devtype_heuristic((mac in inv.name) ? inv.name[mac] : '-'));
+			dv[mac] ?? devtype_heuristic((mac in inv.name) ? inv.name[mac] : '-'),
+			(sv != null) ? sv.segment : '-');
+	}
 }
 
 function cmd_groupadd(name, val) {
@@ -1920,6 +2077,14 @@ Diagnostics page and the header status badge):
                                 read-only diagnostics sections
   inspect <mac|ip|hostname>     one device: configured vs live
   diag-report                   full secrets-free report (LuCI download)
+
+#121 LAN segments (management-plane; the data plane already covers
+segmented members via globals.lan_device):
+  segset <mac> <segment|-> [ip] label a member isolated|guest ('-' clears
+                                segment and lease ip); runs segapply
+  segapply                      render /etc/config/dhcp static leases
+                                (wg_host_* sections, dnsmasq reload only on
+                                change); 'in-sync' when nothing to do
 `;
 
 // ---------- diagnostics commands (#44/#45, ucode-only) ----------
@@ -2081,6 +2246,11 @@ function cmd_inspect(q) { // one device: configured vs live (#45)
 	}
 	let g = get_member_opt(sid, 'group');
 	msg(`group\t${g}`);
+	let sv = member_segment(mac); // #121: rows appear ONLY when the member
+	if (sv != null) {             // carries a segment (old outputs stay byte-stable)
+		msg(`segment\t${sv.segment}`);
+		msg(`lease\t${(valid_ipv4(sv.ip)) ? sv.ip : '-'}`);
+	}
 	if (!group_exists(g)) {
 		msg('note\tmember references an unknown group (fail-safe: main table)');
 		return;
@@ -2209,6 +2379,13 @@ switch (cmd) {
 	case 'devset': // #43
 		(length(args) >= 2) || fail('usage: wanguard devset <mac> <type|->');
 		cmd_devset(args[0], args[1]);
+		break;
+	case 'segset': // #121
+		(length(args) >= 2) || fail('usage: wanguard segset <mac> <isolated|guest|-> [ip]');
+		cmd_segset(args[0], args[1], args[2] ?? '');
+		break;
+	case 'segapply': // #121
+		cmd_segapply();
 		break;
 	case 'wanstatus':
 		cmd_wanstatus();

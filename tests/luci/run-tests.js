@@ -2257,6 +2257,148 @@ scenario('D14 search keeps focus across rebuilds (#48 fix)', 'board47.uci', asyn
 	wg.rebuildDevicesPage();
 });
 
+/* ======== #121 LAN segments (devices SEGMENT column, inspect rows,
+ * stageSegment/drawer editing, Save&Apply runs `segapply`) ==== */
+
+scenario('S1 parsers: devices col6 + inspect rows (#121)', 'board47.uci', async (wg, tag) => {
+	const d6 = wg.parseDevices([
+		'aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1\tphone\tisolated',
+		'aa:bb:cc:dd:ee:02\t192.168.200.58\tworkstation-a\t1\tpc\t-'
+	].join('\n'));
+	assertEq(tag + ' 6th column parsed', d6[0].segment, 'isolated');
+	assertEq(tag + ' dash -> empty', d6[1].segment, '');
+	const d5 = wg.parseDevices('aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1\tphone');
+	ok(tag + ' 5-column CLI degrades to no segment', d5[0].segment === '');
+	const d4 = wg.parseDevices('aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1');
+	ok(tag + ' 4-column CLI still parses', d4.length === 1 && d4[0].segment === '');
+	const ins = wg.parseInspect([
+		'device\tseg-cam', 'mac\taa:bb:cc:dd:ee:10', 'group\thome',
+		'segment\tisolated', 'lease\t192.168.201.20'
+	].join('\n'));
+	assertEq(tag + ' inspect segment row', ins.segment, 'isolated');
+	assertEq(tag + ' inspect lease row', ins.lease, '192.168.201.20');
+	const insPlain = wg.parseInspect('device\tplain\nmac\taa:bb:cc:dd:ee:02\ngroup\twork');
+	assertEq(tag + ' no segment rows -> empty fields', insPlain.segment + '/' + insPlain.lease, '/');
+});
+
+scenario('S2 validSegmentIp + stageSegment staging (#121)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	ok(tag + ' valid dotted quad', wg.validSegmentIp('192.168.201.20'));
+	ok(tag + ' octet clamp 255', wg.validSegmentIp('10.0.0.255'));
+	ok(tag + ' rejects 256', !wg.validSegmentIp('10.0.0.256'));
+	ok(tag + ' rejects short', !wg.validSegmentIp('192.168.201'));
+	ok(tag + ' rejects garbage', !wg.validSegmentIp('nas.local'));
+	ok(tag + ' rejects empty', !wg.validSegmentIp(''));
+	const sid = wg.findMember('aa:bb:cc:dd:ee:01').sid;
+	assertEq(tag + ' stage set', wg.stageSegment('aa:bb:cc:dd:ee:01', 'isolated', '192.168.201.20'), 'segment');
+	assertEq(tag + ' staged segment', UCI.get('wanguard', sid, 'segment'), 'isolated');
+	assertEq(tag + ' staged ip', UCI.get('wanguard', sid, 'ip'), '192.168.201.20');
+	assertEq(tag + ' stage with bad ip drops the ip', wg.stageSegment('aa:bb:cc:dd:ee:01', 'guest', 'nope'), 'segment');
+	assertEq(tag + ' segment kept', UCI.get('wanguard', sid, 'segment'), 'guest');
+	assertEq(tag + ' ip folded away', UCI.get('wanguard', sid, 'ip'), null);
+	assertEq(tag + ' clear both', wg.stageSegment('aa:bb:cc:dd:ee:01', '', ''), 'segment');
+	assertEq(tag + ' segment gone', UCI.get('wanguard', sid, 'segment'), null);
+	assertEq(tag + ' ip gone', UCI.get('wanguard', sid, 'ip'), null);
+	ok(tag + ' unregistered mac stages nothing', wg.stageSegment('aa:bb:cc:dd:ee:99', 'isolated', '192.168.201.1') === '');
+});
+
+scenario('S3 drawer segment editor (#121)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	const r = await renderDevices47(wg);
+	/* unregistered device: the segment editor is off (the lease hangs
+	 * off a member section) */
+	openDrawer(r.root, 'aa:bb:cc:dd:ee:99');
+	ok(tag + ' segment select disabled without membership', findByWg(r.root, 'drawer-segment').disabled);
+	ok(tag + ' ip input disabled without membership', findByWg(r.root, 'drawer-seg-ip').disabled);
+	findByWg(r.root, 'drawer-cancel').listeners['click'][0]();
+	/* registered device: pick a segment -> staged, hint plate for the
+	 * missing lease ip */
+	openDrawer(r.root, 'aa:bb:cc:dd:ee:01');
+	const segSel = findByWg(r.root, 'drawer-segment');
+	ok(tag + ' segment select enabled for a member', !segSel.disabled);
+	segSel.value = 'isolated';
+	segSel.listeners['change'][0]();
+	ok(tag + ' dirty after the segment pick', wg.state.devTable.drawerDirty);
+	const sid = wg.findMember('aa:bb:cc:dd:ee:01').sid;
+	assertEq(tag + ' segment staged', UCI.get('wanguard', sid, 'segment'), 'isolated');
+	ok(tag + ' hint plate: no valid ip yet', !!findByWg(r.root, 'drawer-seg-hint'));
+	assertEq(tag + ' select keeps the staged value (rebuilt)',
+		findByWg(r.root, 'drawer-segment').value, 'isolated');
+	/* a valid ip stages silently (no rebuild — typing focus) */
+	const ip = findByWg(r.root, 'drawer-seg-ip');
+	ip.value = '192.168.201.20';
+	ip.listeners['change'][0]();
+	assertEq(tag + ' ip staged', UCI.get('wanguard', sid, 'ip'), '192.168.201.20');
+	/* an invalid ip bounces with a toast and restores the staged value */
+	ui._notes.length = 0;
+	const ip2 = findByWg(r.root, 'drawer-seg-ip');
+	ip2.value = '999.1.1.1';
+	ip2.listeners['change'][0]();
+	ok(tag + ' invalid ip toast', (ui._notes || []).some(function(n) { return n[0] === 'error'; }));
+	assertEq(tag + ' staged ip untouched', UCI.get('wanguard', sid, 'ip'), '192.168.201.20');
+	assertEq(tag + ' input restored to the staged value', findByWg(r.root, 'drawer-seg-ip').value, '192.168.201.20');
+	/* clearing the segment removes both options */
+	const segSel2 = findByWg(r.root, 'drawer-segment');
+	segSel2.value = '';
+	segSel2.listeners['change'][0]();
+	assertEq(tag + ' segment cleared', UCI.get('wanguard', sid, 'segment'), null);
+	assertEq(tag + ' ip cleared too', UCI.get('wanguard', sid, 'ip'), null);
+});
+
+scenario('S4 table + board chips (#121)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	RPC.canned['exec:/usr/bin/wanguard:devices'] = { stdout: [
+		'aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1\tphone\tisolated',
+		'aa:bb:cc:dd:ee:02\t192.168.200.58\tworkstation-a\t1\tpc\t-',
+		'aa:bb:cc:dd:ee:99\t192.168.200.201\tguest-phone\t0\tphone\t-'
+	].join('\n') };
+	const sid = wg.findMember('aa:bb:cc:dd:ee:01').sid;
+	UCI.data.wanguard[sid].segment = 'isolated';
+	const r = await renderDevices47(wg);
+	const nameCell = devRowByMac(r.root, 'aa:bb:cc:dd:ee:01').children[1];
+	ok(tag + ' table chip rendered', (function walk(n) {
+		if (n.attrs && (n.attrs.class || '') === 'wg-segchip')
+			return true;
+		return (n.children || []).some(walk);
+	})(nameCell));
+	ok(tag + ' chip says Isolated', flat(nameCell).indexOf('Isolated') !== -1);
+	ok(tag + ' plain row has no chip',
+		!devRowByMac(r.root, 'aa:bb:cc:dd:ee:02').children[1].children.some(function(c) {
+			return c.attrs && (c.attrs.class || '') === 'wg-segchip';
+		}));
+	/* the overview board card carries the chip too */
+	const b = await renderBoard47(wg);
+	const col = findCol(wg.state.boardWrap, 'home');
+	ok(tag + ' board card chip', (function walk(n) {
+		if (n.attrs && (n.attrs.class || '') === 'wg-segchip')
+			return true;
+		return (n.children || []).some(walk);
+	})(col));
+});
+
+scenario('S5 Save&Apply runs segapply after apply (#121)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	const fakeSelf = { super: function() { return Promise.resolve(); } };
+	RPC.canned['exec:/usr/bin/wanguard:apply'] = { stdout: 'in-sync' };
+	RPC.canned['exec:/usr/bin/wanguard:segapply'] = { stdout: 'segment lease added: aa:bb:cc:dd:ee:01 -> 192.168.201.20 (wg_host_aabbccddeea1)\napplied' };
+	/* the exec stub resolves from canned; spy by wrapping the canned map
+	 * is overkill — assert on the notification text instead */
+	await wg.handleSaveApply(fakeSelf, null, 'apply');
+	ok(tag + ' combined notification',
+		ui._notes.some(function(n) {
+			return n[1].indexOf('wanguard apply: in-sync') !== -1 &&
+				n[1].indexOf('segapply:') !== -1;
+		}));
+	ok(tag + ' segapply change -> notice severity', ui._notes.some(function(n) { return n[0] === 'notice'; }));
+	ui._notes.length = 0;
+	RPC.canned['exec:/usr/bin/wanguard:segapply'] = { stdout: 'in-sync' };
+	await wg.handleSaveApply(fakeSelf, null, 'apply');
+	ok(tag + ' both in-sync -> the plain message + info severity',
+		ui._notes.some(function(n) {
+			return n[0] === 'info' && n[1] === 'wanguard apply: in-sync';
+		}));
+});
+
 /* ======== #50 Diagnostics page (GN1–GN23; parsers over the #44/#45 TAB
  * grammar, the four status cards + DRIFT coloring, old-CLI degradation,
  * the lazy dump tabs + copy + highlight, the event feed, service health,
