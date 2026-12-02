@@ -1193,6 +1193,16 @@ sg_member() { # register aa:bb:cc:dd:ee:a1 in group a (no segment yet)
 	uci commit wanguard
 }
 
+dhcp_sg_clean() { # /etc/config/dhcp PERSISTS across reset_router (only the
+	# wanguard UCI resets) - sweep the SG test sections so the blocks stay
+	# hermetic across suite re-runs in one container
+	uci show dhcp 2>/dev/null \
+		| grep -E "^dhcp\.(wg_host_[0-9a-f]+|sg_[a-z0-9_]+)=host$" \
+		| cut -d= -f1 \
+		| while read -r sid; do uci delete "$sid"; done
+	uci commit dhcp
+}
+
 # --- SG1: segset validation ---
 reset_router
 setup_two_wans
@@ -1214,6 +1224,7 @@ reset_router
 setup_two_wans
 sg_leases
 sg_member
+dhcp_sg_clean
 out=$(cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.20)
 assert_contains "SG2 set confirmation" "$out" "device aa:bb:cc:dd:ee:a1 segment set: isolated (lease 192.168.201.20)"
 assert_contains "SG2 lease rendered" "$out" "segment lease added: aa:bb:cc:dd:ee:a1 -> 192.168.201.20 (wg_host_aabbccddeea1)"
@@ -1278,6 +1289,7 @@ reset_router
 setup_two_wans
 sg_leases
 sg_member
+dhcp_sg_clean
 uci set wanguard.m_b2=member
 uci set wanguard.m_b2.name='plain-dev'
 uci set wanguard.m_b2.mac='aa:bb:cc:dd:ee:b2'
@@ -1307,6 +1319,84 @@ if uci -q show wanguard.m_a1.segment 2>/dev/null || uci -q show wanguard.m_a1.ip
 else
 	ok "SG8 both options cleared"
 fi
+
+# --- SG9: a foreign manual lease on the same ip is NEVER duplicated ---
+# (dnsmasq exits on duplicate dhcp-host IPs - caught live on the router,
+# 02.12: LAN-wide DNS outage until the colliding section was removed)
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+dhcp_sg_clean
+cat >> /etc/config/dhcp <<'EOF'
+
+config host 'sg_manual_box'
+	option name 'manual-box'
+	option mac 'aa:bb:cc:dd:ee:f9'
+	option ip '192.168.201.40'
+EOF
+out=$(cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.40 2>&1); rc=$?
+assert_contains "SG9 collision refused with the section named" "$out" "NOT rendering lease 192.168.201.40"
+assert_contains "SG9 remedy named" "$out" "delete the manual lease first"
+assert_rc "SG9 rc=0 (visible, not fatal)" "$rc" "0"
+if grep -q wg_host_ /etc/config/dhcp; then
+	bad "SG9 no section rendered on collision" "wg_host_ present" "absent"
+else
+	ok "SG9 no section rendered on collision"
+fi
+assert_contains "SG9 foreign section intact" "$(cat /etc/config/dhcp)" "option mac 'aa:bb:cc:dd:ee:f9'"
+# an EXISTING own section with a DIFFERENT ip survives the skipped re-render
+cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.99 >/dev/null # own lease, no collision
+cat >> /etc/config/dhcp <<'EOF'
+
+config host 'sg_manual_two'
+	option name 'manual-two'
+	option mac 'aa:bb:cc:dd:ee:f8'
+	option ip '192.168.201.41'
+EOF
+uci set wanguard.m_a1.ip='192.168.201.41'
+uci commit wanguard
+out=$(cli segapply 2>&1)
+assert_contains "SG9 re-point to a colliding ip refused" "$out" "NOT rendering lease 192.168.201.41"
+assert_contains "SG9 own section kept its old ip" "$(cat /etc/config/dhcp)" "option ip '192.168.201.99'"
+
+# --- SG10: two members claiming one ip - only the first renders ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+uci set wanguard.m_b2=member
+uci set wanguard.m_b2.name='plain-dev'
+uci set wanguard.m_b2.mac='aa:bb:cc:dd:ee:b2'
+uci set wanguard.m_b2.group='a'
+uci commit wanguard
+dhcp_sg_clean
+cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.50 >/dev/null
+out=$(cli segset aa:bb:cc:dd:ee:b2 isolated 192.168.201.50 2>&1)
+assert_contains "SG10 second claimant warned off" "$out" "both claim 192.168.201.50"
+assert_eq "SG10 exactly one lease section" "$(grep -c "config host 'wg_host_" /etc/config/dhcp)" "1"
+assert_contains "SG10 the first claimant holds it" "$(cat /etc/config/dhcp)" "option mac 'aa:bb:cc:dd:ee:a1'"
+
+# --- SG11: unchanged own section + a foreign duplicate of the same ip is
+# surfaced loudly, but our bytes stay untouched (the state is already
+# broken in dhcp; segapply neither repairs nor worsens it) ---
+reset_router
+setup_two_wans
+sg_leases
+sg_member
+dhcp_sg_clean
+cli segset aa:bb:cc:dd:ee:a1 isolated 192.168.201.60 >/dev/null
+cat >> /etc/config/dhcp <<'EOF'
+
+config host 'sg_manual_dup'
+	option name 'manual-dup'
+	option mac 'aa:bb:cc:dd:ee:f7'
+	option ip '192.168.201.60'
+EOF
+out=$(cli segapply 2>&1)
+assert_contains "SG11 live collision surfaced" "$out" "dnsmasq will refuse to start until one of them is deleted"
+assert_contains "SG11 own section intact" "$(cat /etc/config/dhcp)" "config host 'wg_host_aabbccddeea1'"
+assert_contains "SG11 foreign section intact" "$(cat /etc/config/dhcp)" "option mac 'aa:bb:cc:dd:ee:f7'"
 
 echo
 echo "== #44/#45: diagnostics data plane (events / syncstatus / diag / inspect / diag-report) =="

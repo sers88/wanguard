@@ -1601,13 +1601,23 @@ function cmd_segapply() { // #121: render /etc/config/dhcp static leases from
 	if (!fs.access('/etc/config/dhcp'))
 		fail('/etc/config/dhcp not found (no dnsmasq?) — lease render skipped');
 	let have = {};
+	let foreign_ips = {}; // manual/LuCI dhcp sections: ip -> section id.
+	// dnsmasq EXITS on duplicate dhcp-host IP addresses (caught live on the
+	// router, 02.12: a wg_host_ lease for an ip a manual section already
+	// held killed dnsmasq startup = LAN-wide DNS outage until the revert).
+	// A rendered lease may therefore NEVER share an ip with a foreign
+	// section - the collision is skipped with a loud warning instead.
 	cursor.foreach('dhcp', 'host', (s) => {
-		if (match(s['.name'], /^wg_host_[0-9a-f]{12}$/) == null)
-			return; // foreign lease (manual / LuCI DHCP page): never touched
-		have[s['.name']] = { name: '' + (s.name ?? ''), mac: '' + (s.mac ?? ''),
-			ip: '' + (s.ip ?? '') };
+		if (match(s['.name'], /^wg_host_[0-9a-f]{12}$/) != null) { // own
+			have[s['.name']] = { name: '' + (s.name ?? ''), mac: '' + (s.mac ?? ''),
+				ip: '' + (s.ip ?? '') };
+			return;
+		}
+		if (s.ip != null && '' + s.ip != '')
+			foreign_ips['' + s.ip] = s['.name'];
 	});
-	let changed = 0;
+	let rendered = {}; // ip -> mac, within THIS run (two members must not
+	let changed = 0;   // claim one address either - same dnsmasq fatality)
 	for (let sid in member_ids()) {
 		let mac = normalize_mac(get_member_opt(sid, 'mac'));
 		let seg = get_member_opt(sid, 'segment');
@@ -1621,6 +1631,40 @@ function cmd_segapply() { // #121: render /etc/config/dhcp static leases from
 		let id = SEG_LEASE_PREFIX + replace(mac, /:/g, '');
 		let name = get_member_opt(sid, 'name');
 		let h = have[id];
+		if (h != null && h.mac == mac && h.ip == ip) {
+			// unchanged own section: it KEEPS claiming the ip for the rest
+			// of this run (cross-run collision guard - a second member
+			// must not render the same address)
+			rendered[ip] = mac;
+			if (ip in foreign_ips) // the duplicate already sits in dhcp (some
+				warn(`wanguard: our lease ${ip} (${id}) collides with the manual dhcp section '${foreign_ips[ip]}' — dnsmasq will refuse to start until one of them is deleted\n`); // hand-rendered: surface, do not touch
+			delete have[id];
+			continue;
+		}
+		if (ip in foreign_ips) {
+			warn(`wanguard: NOT rendering lease ${ip} for ${mac} — the manual dhcp section '${foreign_ips[ip]}' already claims that IP (dnsmasq exits on duplicate dhcp-host IPs); delete the manual lease first (LuCI DHCP page or: uci delete dhcp.${foreign_ips[ip]}), then re-run segapply\n`);
+			if (h != null)
+				delete have[id]; // stale own section keeps its old ip, untouched
+			continue;
+		}
+		if (ip in rendered) {
+			warn(`wanguard: members ${rendered[ip]} and ${mac} both claim ${ip} — only the first lease is rendered\n`);
+			if (h != null)
+				delete have[id];
+			continue;
+		}
+		{ // any OTHER still-unprocessed own section holding this ip
+			let clash = null; // (e.g. its member was skipped above) blocks too
+			for (let oid in have)
+				if (oid != id && have[oid].ip == ip) { clash = oid; break; }
+			if (clash != null) {
+				warn(`wanguard: NOT rendering lease ${ip} for ${mac} — the own lease section '${clash}' already claims that IP; it is re-evaluated on the next segapply\n`);
+				if (h != null)
+					delete have[id];
+				continue;
+			}
+		}
+		rendered[ip] = mac;
 		if (h == null) {
 			cursor.set('dhcp', id, 'host');
 			if (name != '')
