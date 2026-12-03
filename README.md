@@ -69,7 +69,10 @@ The feed is published by CI to the
 tag push (packages get version `X.Y.Z-r1`). The `packages.adb` index is signed
 with an EC key; the public key is [`keys/wanguard.pem`](keys/wanguard.pem).
 
-On the router (OpenWrt 24.10+/25.x, apk 3.0.x):
+On the router (OpenWrt 24.10+/25.x, apk 3.0.x). The packages are
+architecture-independent (`noarch`): shell/ucode scripts and LuCI htdocs,
+nothing is compiled — the same feed installs on any OpenWrt target
+(x86_64, aarch64, mips, ...):
 
 ```sh
 # 1. trust the feed key
@@ -77,7 +80,7 @@ curl -o /etc/apk/keys/wanguard.pem \
   https://raw.githubusercontent.com/sers88/wanguard/feed/keys/wanguard.pem
 
 # 2. add the feed
-echo "https://raw.githubusercontent.com/sers88/wanguard/feed/packages/x86_64/packages.adb" \
+echo "https://raw.githubusercontent.com/sers88/wanguard/feed/packages/noarch/packages.adb" \
   >> /etc/apk/repositories.d/customfeeds.list
 
 # 3. install

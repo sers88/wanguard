@@ -107,7 +107,12 @@ jobs:
           VER: ${{ needs.build.outputs.ver }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p site/packages/x86_64 site/keys
+          # Canonical path is packages/noarch (#28): the packages are
+          # arch-independent, one index serves every OpenWrt target.
+          # packages/x86_64/ stays as a byte-identical legacy alias so
+          # installs pointing at the pre-#28 URL keep working unchanged.
+          mkdir -p site/packages/noarch site/packages/x86_64 site/keys
+          cp out/*.apk out/packages.adb site/packages/noarch/
           cp out/*.apk out/packages.adb site/packages/x86_64/
           cp keys/wanguard.pem site/keys/wanguard.pem
           cd site
@@ -119,20 +124,40 @@ jobs:
           git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" feed:feed
 
   feed-test:
-    name: Install test (OpenWrt 25.12.6 container)
+    name: Install test (${{ matrix.name }}, OpenWrt 25.12.6 container)
     needs: [build, feed]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.allow_fail }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86_64
+            image: openwrt/rootfs:x86_64-25.12.6
+            allow_fail: false
+          # qemu-emulated leg (#28): proves the noarch feed installs with a
+          # non-x86 apk client. Non-blocking until the first release proves
+          # it stable on CI runners; then flip allow_fail to false.
+          - name: aarch64_generic
+            image: openwrt/rootfs:aarch64_generic-25.12.6
+            allow_fail: true
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up QEMU (emulated arches only)
+        if: matrix.name == 'aarch64_generic'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
 
       - name: Install from feed in OpenWrt container
         env:
           VER: ${{ needs.build.outputs.ver }}
         run: |
-          docker run --rm -v "$PWD/keys:/hostkeys:ro" openwrt/rootfs:x86_64-25.12.6 sh -exc '
+          docker run --rm -v "$PWD/keys:/hostkeys:ro" ${{ matrix.image }} sh -exc '
             cp /hostkeys/wanguard.pem /etc/apk/keys/
-            echo "https://raw.githubusercontent.com/sers88/wanguard/feed/packages/x86_64/packages.adb" >> /etc/apk/repositories.d/customfeeds.list
+            echo "https://raw.githubusercontent.com/sers88/wanguard/feed/packages/noarch/packages.adb" >> /etc/apk/repositories.d/customfeeds.list
             apk update
             apk add wanguard luci-app-wanguard
             test -x /usr/bin/wanguard

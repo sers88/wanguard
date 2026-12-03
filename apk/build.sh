@@ -13,6 +13,13 @@
 #                      nft skeleton, example UCI config
 #   luci-app-wanguard  LuCI kanban board (depends: wanguard)
 #
+# Arch: both packages are tagged noarch (issue #28) — the content is
+# shell/ucode scripts, htdocs and config skeletons, nothing is compiled.
+# apk-tools >= 3.0 accepts arch "noarch" on every target
+# (apk_db_arch_compatible() hard-codes it as always compatible), so one
+# feed path serves all OpenWrt platforms. The CI feed-test proves the
+# install on x86_64 natively and on aarch64_generic under qemu.
+#
 # Index generation and signing (packages.adb via mkndx --sign) happen in CI,
 # not here. Packages are intentionally unsigned; the feed index signature is
 # what the router verifies against /etc/apk/keys/wanguard.pem.
@@ -32,7 +39,7 @@ pkg() { # pkg <name> <description> <depends> <stage-dir>
 	"$APK" mkpkg -F "$stage" \
 		-I "name:$name" \
 		-I "version:$VER" \
-		-I "arch:x86_64" \
+		-I "arch:noarch" \
 		-I "description:$desc" \
 		-I "license:MIT" \
 		-I "maintainer:sers88" \
