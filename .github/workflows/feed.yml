@@ -109,12 +109,13 @@ jobs:
         run: |
           # Canonical path is packages/noarch (#28): the packages are
           # arch-independent, one index serves every OpenWrt target.
-          # No x86_64 alias (owner decision): installs still pointing at
-          # the pre-#28 URL must switch the feed URL to packages/noarch/
-          # BEFORE the next apk update — the old path 404s from this
-          # release on (the feed branch is rebuilt from scratch).
-          mkdir -p site/packages/noarch site/keys
+          # packages/x86_64/ is a byte-identical legacy alias: installs
+          # pointing at the pre-#28 URL keep working with zero client-side
+          # changes — their existing apk client accepts the noarch-tagged
+          # packages (arch compatibility, see VERDICT in the tracker).
+          mkdir -p site/packages/noarch site/packages/x86_64 site/keys
           cp out/*.apk out/packages.adb site/packages/noarch/
+          cp out/*.apk out/packages.adb site/packages/x86_64/
           cp keys/wanguard.pem site/keys/wanguard.pem
           cd site
           git init -q -b feed
