@@ -1935,9 +1935,10 @@ scenario('D1 devices table build (#48)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' unassigned row labels itself', flat(m99.children[3]), 'Unassigned');
 	assertEq(tag + ' work route chip', flat(m02.children[4]), 'wg_vpn · VPN');
 	assertEq(tag + ' unassigned route dash', flat(m99.children[4]), '—');
+	assertEq(tag + ' segment dash without the #121 col6 (#142)', flat(m01.children[5]), '—');
 	assertEq(tag + ' IP cell', flat(m01.children[2]), '192.168.200.79');
-	ok(tag + ' online marker', flat(m01.children[5]).indexOf('Online') !== -1, flat(m01.children[5]));
-	ok(tag + ' offline marker', flat(m99.children[5]).indexOf('Offline') !== -1);
+	ok(tag + ' online marker', flat(m01.children[6]).indexOf('Online') !== -1, flat(m01.children[6]));
+	ok(tag + ' offline marker', flat(m99.children[6]).indexOf('Offline') !== -1);
 	assertEq(tag + ' phone icon (43)', iconsIn(m01).join(' '), 'wg-type wg-type-phone');
 	assertEq(tag + ' pc icon (43)', iconsIn(m02).join(' '), 'wg-type wg-type-pc');
 	assertEq(tag + ' unassigned guest keeps its CLI icon', iconsIn(m99).join(' '), 'wg-type wg-type-phone');
@@ -2230,8 +2231,8 @@ scenario('D13 60-device render (pagination probe, #48)', 'board47.uci', async (w
 	/* 60 inventory rows + the 2 member sections the (replaced) inventory
 	 * no longer knows about */
 	assertEq(tag + ' all rows rendered fully', findDevRows(r.root).length, 62);
-	ok(tag + ' rows complete (6 cells each)',
-		findDevRows(r.root).every(function(tr) { return tr.children.length === 6; }));
+	ok(tag + ' rows complete (7 cells each)',
+		findDevRows(r.root).every(function(tr) { return tr.children.length === 7; }));
 	wg.setFilter('dd:07:07');
 	wg.rebuildDevicesPage();
 	assertEq(tag + ' MAC search still works at scale', findDevRows(r.root).length, 1);
@@ -2345,7 +2346,7 @@ scenario('S3 drawer segment editor (#121)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' ip cleared too', UCI.get('wanguard', sid, 'ip'), null);
 });
 
-scenario('S4 table + board chips (#121)', 'board47.uci', async (wg, tag) => {
+scenario('S4 table + board chips (#121, #142)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	RPC.canned['exec:/usr/bin/wanguard:devices'] = { stdout: [
 		'aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1\tphone\tisolated',
@@ -2355,16 +2356,20 @@ scenario('S4 table + board chips (#121)', 'board47.uci', async (wg, tag) => {
 	const sid = wg.findMember('aa:bb:cc:dd:ee:01').sid;
 	UCI.data.wanguard[sid].segment = 'isolated';
 	const r = await renderDevices47(wg);
-	const nameCell = devRowByMac(r.root, 'aa:bb:cc:dd:ee:01').children[1];
-	ok(tag + ' table chip rendered', (function walk(n) {
+	const segCell = devRowByMac(r.root, 'aa:bb:cc:dd:ee:01').children[5];
+	ok(tag + ' segment cell chip rendered', (function walk(n) {
 		if (n.attrs && (n.attrs.class || '') === 'wg-segchip')
 			return true;
 		return (n.children || []).some(walk);
-	})(nameCell));
-	ok(tag + ' chip says Isolated', flat(nameCell).indexOf('Isolated') !== -1);
-	ok(tag + ' plain row has no chip',
-		!devRowByMac(r.root, 'aa:bb:cc:dd:ee:02').children[1].children.some(function(c) {
-			return c.attrs && (c.attrs.class || '') === 'wg-segchip';
+	})(segCell));
+	ok(tag + ' chip says Isolated', flat(segCell).indexOf('Isolated') !== -1);
+	ok(tag + ' plain row segment cell is the dash',
+		flat(devRowByMac(r.root, 'aa:bb:cc:dd:ee:02').children[5]) === '—');
+	ok(tag + ' name cells carry no chip (the chip moved to its own column, #142)',
+		!['aa:bb:cc:dd:ee:01', 'aa:bb:cc:dd:ee:02', 'aa:bb:cc:dd:ee:99'].some(function(mac) {
+			return devRowByMac(r.root, mac).children[1].children.some(function(c) {
+				return c.attrs && (c.attrs.class || '') === 'wg-segchip';
+			});
 		}));
 	/* the overview board card carries the chip too */
 	const b = await renderBoard47(wg);
@@ -2397,6 +2402,60 @@ scenario('S5 Save&Apply runs segapply after apply (#121)', 'board47.uci', async 
 		ui._notes.some(function(n) {
 			return n[0] === 'info' && n[1] === 'wanguard apply: in-sync';
 		}));
+});
+
+scenario('S6 Segment column: header order, sort, filter (#142)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	RPC.canned['exec:/usr/bin/wanguard:devices'] = { stdout: [
+		'aa:bb:cc:dd:ee:01\t192.168.200.79\talice-phone\t1\tphone\tisolated',
+		'aa:bb:cc:dd:ee:02\t192.168.200.58\tworkstation-a\t1\tpc\tguest',
+		'aa:bb:cc:dd:ee:99\t192.168.200.201\tguest-phone\t0\tphone\t-'
+	].join('\n') };
+	/* the row segment rides the member section (#121), the devices col6
+	 * mirrors it; 99 is unregistered -> stays '' */
+	UCI.data.wanguard[wg.findMember('aa:bb:cc:dd:ee:01').sid].segment = 'isolated';
+	UCI.data.wanguard[wg.findMember('aa:bb:cc:dd:ee:02').sid].segment = 'guest';
+	const r = await renderDevices47(wg);
+	const macs = () => findDevRows(r.root).map(function(tr) { return tr.attrs['data-mac']; }).join(',');
+
+	/* the sortable column sits between Route and Status */
+	const head = findByWg(r.root, 'dev-table').children[0];
+	assertEq(tag + ' header order',
+		head.children.slice(1).map(function(th) { return th.children[0].attrs['data-wg']; }).join(','),
+		'sort-name,sort-ip,sort-group,sort-route,sort-segment,sort-status');
+
+	/* sort: asc = Isolated -> Guest -> empty; desc = the strict reverse */
+	const click = (key) => findByWg(r.root, 'sort-' + key).listeners['click'][0]();
+	click('segment');
+	assertEq(tag + ' segment asc', macs(),
+		'aa:bb:cc:dd:ee:01,aa:bb:cc:dd:ee:02,aa:bb:cc:dd:ee:99');
+	ok(tag + ' asc indicator', flat(findByWg(r.root, 'sort-segment')).indexOf('▲') !== -1);
+	click('segment');
+	assertEq(tag + ' segment desc (strict reverse)', macs(),
+		'aa:bb:cc:dd:ee:99,aa:bb:cc:dd:ee:02,aa:bb:cc:dd:ee:01');
+	ok(tag + ' desc indicator', flat(findByWg(r.root, 'sort-segment')).indexOf('▼') !== -1);
+
+	/* filter: AND-combines with search/group/Online-only */
+	let segSel = findByWg(r.root, 'dev-segment-filter');
+	assertEq(tag + ' four options', segSel.children.length, 4);
+	assertEq(tag + ' option labels',
+		segSel.children.map(flat).join(','),
+		'All segments,Isolated,Guest,No segment');
+	segSel.value = 'isolated';
+	segSel.listeners['change'][0]();
+	assertEq(tag + ' isolated only', macs(), 'aa:bb:cc:dd:ee:01');
+	segSel = findByWg(r.root, 'dev-segment-filter');
+	segSel.value = '(nosegment)';
+	segSel.listeners['change'][0]();
+	assertEq(tag + ' no-segment sentinel', macs(), 'aa:bb:cc:dd:ee:99');
+	wg.state.devTable.segmentFilter = 'guest';
+	wg.state.devTable.groupFilter = 'home';
+	wg.rebuildDevicesPage();
+	assertEq(tag + ' guest + home AND-combine to zero', macs(), '');
+	wg.state.devTable.groupFilter = '';
+	wg.state.devTable.segmentFilter = '';
+	wg.rebuildDevicesPage();
+	assertEq(tag + ' filters reset', findDevRows(r.root).length, 3);
 });
 
 /* ======== #50 Diagnostics page (GN1–GN23; parsers over the #44/#45 TAB

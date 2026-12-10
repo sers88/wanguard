@@ -107,6 +107,7 @@ var state = {
 	devTable: {          /* devices-table session state (#48) */
 		sortKey: 'name', sortDir: 'asc',
 		groupFilter: '',   /* '' = all, '(unassigned)' sentinel, else a group name */
+		segmentFilter: '', /* '' = all, '(nosegment)' sentinel, else a segment (#142) */
 		selected: {},      /* mac -> 1, the bulk-selection set */
 		drawerMac: null,   /* open "Device details" drawer */
 		drawerDirty: false /* drawer staged some UCI (the poll reloads status only) */
@@ -1196,6 +1197,13 @@ function segChip(s) {
 		[ segLabel(s) ]);
 }
 
+/* #142 sort key: asc = Isolated -> Guest -> none. Unknown values ride
+ * with none; empties group at the END of asc, desc is the strict
+ * reverse (per the issue wording). */
+function segSortOrder(s) {
+	return (s == 'isolated') ? 0 : (s == 'guest') ? 1 : 2;
+}
+
 /* strict dotted quad, each octet 0..255 — mirrors wand.uc valid_ipv4() */
 function validSegmentIp(s) {
 	var f = String(s || '').split('.');
@@ -2274,9 +2282,10 @@ function ipCompare(a, b) {
 	return 0;
 }
 
-/* filter + sort for the table: the three filters AND-combine (search
- * substring, group dropdown, Online-only). Unassigned sorts under its
- * own label; ties fall back to the device label. */
+/* filter + sort for the table: the four filters AND-combine (search
+ * substring, group dropdown, segment dropdown (#142), Online-only).
+ * Unassigned sorts under its own label; ties fall back to the device
+ * label. */
 function devicesView() {
 	var t = state.devTable;
 	var gmap = {};
@@ -2287,9 +2296,20 @@ function devicesView() {
 			return false;
 		if (!deviceMatches(r))
 			return false;
-		if (t.groupFilter == '(unassigned)')
-			return !r.group;
-		return !t.groupFilter || r.group == t.groupFilter;
+		if (t.groupFilter == '(unassigned)') {
+			if (r.group)
+				return false;
+		}
+		else if (t.groupFilter && r.group != t.groupFilter)
+			return false;
+		/* #142: AND-combines with the rest (the groupFilter mechanics) */
+		if (t.segmentFilter == '(nosegment)') {
+			if (r.segment)
+				return false;
+		}
+		else if (t.segmentFilter && r.segment != t.segmentFilter)
+			return false;
+		return true;
 	});
 	var routeOf = function(r) {
 		return (r.group && gmap[r.group]) ? groupRouteCell(gmap[r.group]).text : '';
@@ -2305,6 +2325,8 @@ function devicesView() {
 			d = groupOf(a).localeCompare(groupOf(b));
 		else if (t.sortKey == 'route')
 			d = routeOf(a).localeCompare(routeOf(b));
+		else if (t.sortKey == 'segment')
+			d = segSortOrder(a.segment) - segSortOrder(b.segment);
 		else if (t.sortKey == 'status')
 			d = (a.online ? 'Online' : 'Offline').localeCompare(b.online ? 'Online' : 'Offline');
 		else
@@ -2343,6 +2365,7 @@ var DEV_COLS = [
 	[ 'ip', 'IP address' ],
 	[ 'group', 'Group' ],
 	[ 'route', 'Route' ],
+	[ 'segment', 'Segment' ], /* #142 */
 	[ 'status', 'Status' ]
 ];
 
@@ -2401,8 +2424,7 @@ function devRow(r, gmap) {
 		E('td', { 'class': 'wg-dcheck' }, [ cb ]),
 		E('td', {}, [
 			r.type ? typeIcon(r.type) : E([]),
-			E('span', { 'class': 'wg-devname' }, [ label ]),
-			r.segment ? segChip(r.segment) : E([]) /* #121 */
+			E('span', { 'class': 'wg-devname' }, [ label ])
 		]),
 		E('td', {}, [ r.ip || '—' ]),
 		E('td', {}, (g ? [
@@ -2410,6 +2432,10 @@ function devRow(r, gmap) {
 			E('span', { 'class': 'wg-devgroup' }, [ g.title ])
 		] : [ E('span', { 'class': 'wg-unassigned' }, [ _('Unassigned') ]) ])),
 		routeTd,
+		/* #142: the chip lives in its own sortable column (moved out of
+		 * the name cell); dash for non-segmented rows */
+		E('td', {}, r.segment ? [ segChip(r.segment) ] :
+			[ E('span', { 'class': 'wg-unassigned' }, [ '—' ]) ]),
 		E('td', {}, [ E('span', { 'class': r.online ? 'wg-on' : 'wg-off' },
 			[ (r.online ? '● ' : '○ ') + (r.online ? _('Online') : _('Offline')) ]) ])
 	]);
@@ -2447,6 +2473,21 @@ function buildDevicesToolbar() {
 		rebuildDevicesPage();
 	});
 
+	/* #142: segment filter, AND-combined with the rest (groupFilter
+	 * mechanics) */
+	var segSel = E('select', { 'class': 'cbi-input-select',
+		'data-wg': 'dev-segment-filter', 'aria-label': _('Filter by segment') });
+	segSel.appendChild(E('option', { 'value': '' }, [ _('All segments') ]));
+	SEGMENT_TYPES.forEach(function(s) {
+		segSel.appendChild(E('option', { 'value': s[0] }, [ _(s[1]) ]));
+	});
+	segSel.appendChild(E('option', { 'value': '(nosegment)' }, [ _('No segment') ]));
+	segSel.value = state.devTable.segmentFilter;
+	segSel.addEventListener('change', function() {
+		state.devTable.segmentFilter = segSel.value || '';
+		rebuildDevicesPage();
+	});
+
 	var sw = E('input', { 'type': 'checkbox' });
 	sw.checked = hideOfflineMode();
 	sw.addEventListener('change', function(ev) {
@@ -2458,7 +2499,7 @@ function buildDevicesToolbar() {
 	});
 
 	return E('div', { 'class': 'wg-toolbar' }, [
-		search, grpSel,
+		search, grpSel, segSel,
 		E('label', { 'class': 'wg-switch' }, [
 			sw, E('span', { 'class': 'wg-switch-track' }, []), _('Online only')
 		]),

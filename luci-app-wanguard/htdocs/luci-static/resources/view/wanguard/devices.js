@@ -1,10 +1,10 @@
 /* WAN Guard devices page (issue #48, prototype
  * designe/generated-image (2).png) — the custom rebuild of the former
- * grid page: toolbar (search / group dropdown / Online-only / "+ Add
- * device"), the sortable 5-column table with bulk moves and the
- * "Device details" drawer. All logic lives in the shared wanguard.core
- * module; the #46 GridSection engine (buildDevicesGrid) stays in core
- * for the M6 parity test only. */
+ * grid page: toolbar (search / group dropdown / segment dropdown (#142) /
+ * Online-only / "+ Add device"), the sortable 6-column table with bulk
+ * moves and the "Device details" drawer. All logic lives in the shared
+ * wanguard.core module; the #46 GridSection engine (buildDevicesGrid)
+ * stays in core for the M6 parity test only. */
 'use strict';
 'require view';
 'require poll';
