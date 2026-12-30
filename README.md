@@ -151,6 +151,23 @@ the router must be followed by a tag so the feed matches the box again
 - For the proxy group: mihomo with `redir-port` + TUN (a fw4 zone for TUN is
   mandatory)
 
+## Compatibility with wanguard-antidpi
+
+The optional add-on [wanguard-antidpi](https://github.com/sers88/wanguard-antidpi)
+ships from its own feed. The packages do not declare versioned
+dependencies on each other; compatibility is a LuCI menu contract, checked
+by the add-on's CI against this repository's tags. Last combination
+accepted on a live router:
+
+| wanguard | luci-app-wanguard | wanguard-antidpi | luci-app-wanguard-antidpi |
+|---|---|---|---|
+| 1.9.8-r1 | 1.9.8-r1 | 1.0.9-r2 | 1.0.9-r2 |
+
+Changes that break the add-on side (see CONTRIBUTING.md): the menu.d file
+name and the parent node `admin/network/wanguard`, the Anti-DPI
+placeholder node (order 35, view `wanguard/antidpi-placeholder`), and the
+ACL groups referenced by the merged menu.
+
 ## Documentation policy (environment-agnostic)
 
 This project serves users with their own networks and providers — the
