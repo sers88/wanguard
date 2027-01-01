@@ -41,6 +41,14 @@ config globals 'globals'
 	# list wan_anchors 'http://www.gstatic.com/generate_204'
 	# list wan_anchors 'http://detectportal.firefox.com/success.txt'
 	# option wan_reliability '1'
+	# Degraded-by-RTT signal (#25), indication only (never switches groups):
+	# a WAN is shown 'degraded' in wanstatus/LuCI when the last
+	# wan_degrade_window successful probes all took longer than
+	# wan_degrade_ms, and 'up' again when the same number all came in at or
+	# below it. Transitions are logged as wand events degraded:/recovered:.
+	# 0 / unset = off.
+	# option wan_degrade_ms '0'
+	# option wan_degrade_window '3'
 
 config group 'a'
 	option type 'direct'

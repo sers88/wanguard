@@ -353,7 +353,8 @@ function probe(wan, dev, map) { // >= reliability anchors answered?
 		force = trim(force);
 		if (force == 'ok') {
 			state_write(`${wan}.alive`, length(anchors()));
-			state_write(`${wan}.rtt`, 0);
+			// #25 simulation hook: <wan>.force_rtt (seconds) = forced RTT
+			state_write(`${wan}.rtt`, state_read(`${wan}.force_rtt`, 0));
 			return true;
 		}
 		state_write(`${wan}.alive`, 0);
@@ -378,6 +379,79 @@ function probe(wan, dev, map) { // >= reliability anchors answered?
 	if (minrtt != null)
 		state_write(`${wan}.rtt`, minrtt);
 	return alive >= reliability();
+}
+
+// ---------- degraded-by-RTT signal (#25) ----------
+//
+// Indication only: <wan>.quality (ok|degraded) lives NEXT to <wan>.state,
+// never in it — every failover/failback check compares state with 'up',
+// so a degraded-but-alive WAN keeps carrying its groups. Window = the last
+// K successful probes' RTT (ms) in <wan>.rtthist; degraded when all K are
+// above wan_degrade_ms, ok again when all K are at/below it (hysteresis by
+// construction). wan_degrade_ms = 0 / unset disables the whole thing.
+
+function degrade_ms() {
+	let n = int(globals_opt('wan_degrade_ms') || '0');
+	return (n > 0) ? n : 0;
+}
+
+function degrade_window() {
+	let k = int(globals_opt('wan_degrade_window') || '3') || 3;
+	return (k < 1) ? 1 : ((k > 20) ? 20 : k);
+}
+
+function rtt_hist(wan) {
+	return filter(split(state_read(`${wan}.rtthist`, ''), /\s+/), function(s) { return s != ''; });
+}
+
+function quality_reset(wan) { // silent: window restarts, no event
+	fs.unlink(`${WAND_DIR}/${wan}.rtthist`);
+	fs.unlink(`${WAND_DIR}/${wan}.quality`);
+}
+
+function quality_update(wan, now, events) { // after a SUCCESSFUL probe
+	let thr = degrade_ms();
+	if (thr == 0) {
+		quality_reset(wan);
+		return;
+	}
+	let k = degrade_window();
+	let ms = int(+state_read(`${wan}.rtt`, '0') * 1000 + 0.5);
+	let hist = rtt_hist(wan);
+	push(hist, ms);
+	while (length(hist) > k)
+		shift(hist);
+	state_write(`${wan}.rtthist`, join(' ', hist));
+	if (length(hist) < k)
+		return;
+	let over = 0;
+	for (let h in hist)
+		if (+h > thr)
+			over++;
+	let q = state_read(`${wan}.quality`, 'ok');
+	if (q != 'degraded' && over == k) {
+		state_write(`${wan}.quality`, 'degraded');
+		push(events, `degraded:${wan}`);
+		events_append('degraded', wan);
+	}
+	else if (q == 'degraded' && over == 0) {
+		state_write(`${wan}.quality`, 'ok');
+		push(events, `recovered:${wan}`);
+		events_append('recovered', wan);
+	}
+}
+
+function rtt_window_str(wan) { // "avg/max" ms of the window, '-' when empty/off
+	let hist = rtt_hist(wan);
+	if (degrade_ms() == 0 || !length(hist))
+		return '-';
+	let sum = 0, max = 0;
+	for (let h in hist) {
+		sum += +h;
+		if (+h > max)
+			max = +h;
+	}
+	return `${int(sum / length(hist) + 0.5)}/${max}`;
 }
 
 // ---------- watched WANs + backup selection (#26) ----------
@@ -524,6 +598,7 @@ function tick() {
 			let oks = state_int(`${wan}.oks`) + 1;
 			state_write(`${wan}.fails`, 0);
 			state_write(`${wan}.oks`, oks);
+			quality_update(wan, now, events); // #25: signal only
 			if (wan_state(wan) == 'down' && oks >= OKS_UP) {
 				state_write(`${wan}.state`, 'up');
 				state_write(`${wan}.since`, now);
@@ -533,6 +608,7 @@ function tick() {
 			let fails = state_int(`${wan}.fails`) + 1;
 			state_write(`${wan}.fails`, fails);
 			state_write(`${wan}.oks`, 0);
+			quality_reset(wan); // #25: window = consecutive successful probes
 			if (wan_state(wan) == 'up' && fails >= FAILS_DOWN) {
 				state_write(`${wan}.state`, 'down');
 				state_write(`${wan}.since`, now);
@@ -1972,7 +2048,7 @@ function cmd_remove(mac_raw) {
 }
 
 function cmd_wanstatus() {
-	printf('%-8s %-14s %-12s %-9s %-9s %s\n', 'WAN', 'DEVICE', 'STATE', 'RTT(s)', 'ANCHORS', 'SINCE');
+	printf('%-8s %-14s %-12s %-9s %-9s %-11s %s\n', 'WAN', 'DEVICE', 'STATE', 'RTT(s)', 'ANCHORS', 'WINDOW(ms)', 'SINCE');
 	let total = length(anchors());
 	let map = iface_map(); // ONE dump for the whole table (sh resolves per
 			       // wan — rendered rows are identical, stage-2
@@ -1980,6 +2056,8 @@ function cmd_wanstatus() {
 	for (let wan in wand_wans()) {
 		let dev = map[wan]?.device ?? '-';
 		let st = wan_state(wan);
+		if (st == 'up' && state_read(`${wan}.quality`, 'ok') == 'degraded')
+			st = 'degraded'; // #25: display only, failover still sees 'up'
 		if (fs.stat(`${WAND_DIR}/${wan}.force`)?.type == 'file')
 			st = `${st}/forced`;
 		let rtt = state_read(`${wan}.rtt`, '-');
@@ -1994,7 +2072,7 @@ function cmd_wanstatus() {
 		else {
 			since = '-';
 		}
-		printf('%-8s %-14s %-12s %-9s %-9s %s\n', wan, dev, st, rtt, `${alive}/${total}`, since);
+		printf('%-8s %-14s %-12s %-9s %-9s %-11s %s\n', wan, dev, st, rtt, `${alive}/${total}`, rtt_window_str(wan), since);
 	}
 	msg('');
 	printf('%-8s %-8s %-8s %-9s %-20s %s\n', 'GROUP', 'HOME', 'CURRENT', 'MODE', 'BACKUP', 'MEMBERS');
