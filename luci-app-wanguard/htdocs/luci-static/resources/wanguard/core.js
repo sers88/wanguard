@@ -1615,7 +1615,7 @@ function routeCard(c, detail) {
 		subs.push(c.device);
 	if (c.rtt && c.rtt != '-')
 		subs.push(_('ping %s').format(rttMs(c.rtt)));
-	if (c.anchors && c.anchors != '-')
+	if (c.anchors && c.anchors != '-' && c.anchors.charAt(0) != '-') /* '-/2' = no probe yet */
 		subs.push(_('%s checks ok').format(c.anchors));
 	if (!subs.length)
 		subs.push(c.up === true ? _('up') : (c.up === false ? _('down') : ''));
