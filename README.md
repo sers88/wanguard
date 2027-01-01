@@ -41,6 +41,16 @@ touches the firewall: LuCI edits UCI and the CLI renders the data plane.
   renders the matching DHCP static lease. Firewall zones stay under your
   control.
 
+## Screenshots
+
+![Overview - the device board](docs/screenshots/overview.png)
+
+- [Devices](docs/screenshots/devices.png) - the searchable device table
+- [Groups & Routes](docs/screenshots/groups.png) - groups with their uplinks and the route cards
+- [Diagnostics](docs/screenshots/diagnostics.png) - sync state, routing tables, events, device inspector
+
+Taken on a test container with example devices and documentation addresses.
+
 ## How it works
 
 ```
