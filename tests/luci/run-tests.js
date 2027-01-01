@@ -856,12 +856,12 @@ scenario('M3 board label/color/descr (#42)', 'meta.uci', async (wg, tag) => {
 
 	const phead = findCol(root, 'p').children[0];
 	assertEq(tag + ' descr-only group still gets the tooltip', phead.attrs.title, 'mihomo egress');
-	ok(tag + ' no dot without color', !(phead.children[0].children[0].attrs || {}).class);
+	ok(tag + ' no color -> default gray dot (#53)', (phead.children[0].children[0].attrs.class || '').indexOf('wg-dot') !== -1);
 
 	const uhead = findCol(root, '').children[0];
-	ok(tag + ' Unclassified stays undecorated',
+	ok(tag + ' Unclassified: no tooltip, default gray dot (#53)',
 		uhead.attrs.title === undefined &&
-		!(uhead.children[0].children[0].attrs || {}).class);
+		(uhead.children[0].children[0].attrs.class || '').indexOf('wg-dot') !== -1);
 });
 
 /* --- M4: card TYPE icon from the 5th devices column --- */

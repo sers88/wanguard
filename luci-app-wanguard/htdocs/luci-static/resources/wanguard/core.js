@@ -329,6 +329,28 @@ var GROUP_COLORS = {
 	gray: '#6B7280'
 };
 
+/* #53: a group without a color option (and the Unassigned column) gets the
+ * neutral palette marker, so every column carries a dot like the prototype;
+ * the UCI option stays optional (nothing is written) */
+var DEFAULT_GROUP_COLOR = GROUP_COLORS.gray;
+
+/* #53: UI glyphs of the prototype (outline, currentColor) */
+var UI_SVG = {
+	shield: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6.1c0 5 3.4 9.6 8 10.9 4.6-1.3 8-5.9 8-10.9V5l-8-3Zm0 2.2 6 2.25v4.65c0 3.9-2.5 7.6-6 8.8-3.5-1.2-6-4.9-6-8.8V6.45l6-2.25Z"/><path d="M12 5.6 7.2 7.4v3.7c0 3 1.9 5.9 4.8 7.1V5.6Z" opacity=".55"/></svg>',
+	search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+	list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg>',
+	plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+	plusCircle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/></svg>',
+	move: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>',
+	chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
+};
+
+function uiIcon(name, cls) {
+	var el = E('span', { 'class': 'wg-ic' + (cls ? ' ' + cls : '') });
+	el.innerHTML = UI_SVG[name] || '';
+	return el;
+}
+
 function groupColor(name) {
 	var g = (uci.sections('wanguard', 'group') || []).filter(function(s) {
 		return s['.name'] == name;
@@ -361,42 +383,69 @@ function typeIcon(type) {
 }
 
 var BOARD_CSS = [
-	".wg-board { display:flex; gap:12px; align-items:flex-start; overflow-x:auto; padding-bottom:8px; }",
-	".wg-col { flex:1 0 15em; min-width:15em; max-width:24em; background:rgba(128,128,128,.07);",
-	"\tborder:1px solid rgba(128,128,128,.25); border-radius:6px; }",
-	".wg-col-h { padding:8px 10px; border-bottom:1px solid rgba(128,128,128,.25); }",
-	".wg-col-title { font-weight:bold; display:flex; align-items:center; gap:.4em; }",
-	".wg-col-sub { font-size:.82em; opacity:.65; }",
-	".wg-col-chip { font-size:.78em; opacity:.75; margin-top:2px; cursor:default; }",
-	".wg-cards { padding:8px; display:flex; flex-direction:column; gap:6px; min-height:3.2em; }",
-	".wg-card { background:rgba(128,128,128,.06); border:1px solid rgba(128,128,128,.35);",
-	"\tborder-radius:4px; padding:6px 8px; cursor:pointer; user-select:none; }",
+	"/* #53: board look follows the prototype (designe/generated-image (1).png):",
+	" * soft gray columns, white raised cards, rounded controls, blue accent.",
+	" * Colors are theme-aware: the bootstrap dark mode flips the surfaces. */",
+	".wg-board { display:flex; gap:14px; align-items:flex-start; overflow-x:auto; padding:2px 2px 10px; }",
+	".wg-col { flex:1 0 14.5em; min-width:14.5em; max-width:22em; background:#f3f4f6;",
+	"\tborder:1px solid #e5e7eb; border-radius:10px; display:flex; flex-direction:column; }",
+	".wg-col-h { padding:12px 14px 8px; }",
+	".wg-col-title { font-weight:600; font-size:1.05em; display:flex; align-items:center; gap:.45em; }",
+	".wg-col-sub { font-size:.82em; color:#6b7280; margin-top:.1em; padding-left:1.1em; }",
+	".wg-col-chip { font-size:.8em; color:#4b5563; margin-top:.55em; cursor:default; }",
+	".wg-cards { padding:4px 10px 10px; display:flex; flex-direction:column; gap:8px; min-height:3.2em; flex:1; }",
+	".wg-card { background:#fff; border:1px solid #e5e7eb; box-shadow:0 1px 2px rgba(16,24,40,.06);",
+	"\tborder-radius:8px; padding:10px 10px 10px 12px; cursor:pointer; user-select:none; transition:box-shadow .12s, border-color .12s; }",
+	".wg-card:hover { border-color:#cbd5e1; box-shadow:0 2px 6px rgba(16,24,40,.10); }",
 	".wg-card[draggable=\"true\"] { cursor:grab; }",
 	".wg-card.wg-busy { opacity:.5; pointer-events:none; }",
-	".wg-card-row { display:flex; gap:.6em; align-items:flex-start; }",
+	".wg-card-row { display:flex; gap:.8em; align-items:flex-start; }",
 	".wg-card-main { flex:1; min-width:0; }",
-	".wg-card .wg-ip { font-size:.78em; opacity:.65; }",
-	".wg-card .wg-status { font-size:.78em; margin-top:2px; }",
-	".wg-card-menu { background:none; border:none; cursor:pointer; opacity:.6; padding:0 .3em; font-size:1em; line-height:1.2; }",
-	".wg-card-menu:hover { opacity:1; }",
-	".wg-on { color:#5cb85c; }",
-	".wg-off { color:#999; }",
+	".wg-card .wg-name { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }",
+	".wg-card .wg-ip { font-size:.82em; color:#6b7280; margin-top:.15em; }",
+	".wg-card .wg-status { font-size:.82em; margin-top:.3em; color:#4b5563; }",
+	".wg-card-menu { background:none; border:none; cursor:pointer; color:#6b7280; padding:0 .3em; font-size:1.05em; line-height:1.1; border-radius:4px; }",
+	".wg-card-menu:hover { color:#111827; background:rgba(128,128,128,.12); }",
+	".wg-on { color:#16a34a; }",
+	".wg-off { color:#9ca3af; }",
+	".wg-card .wg-status.wg-on { color:#374151; }",
+	".wg-card .wg-status.wg-on::first-letter { color:#22c55e; }",
 	".wg-dot { display:inline-block; width:.65em; height:.65em; border-radius:50%; margin-right:.4em; vertical-align:.05em; }",
-	".wg-type { opacity:.75; line-height:1; margin-top:.15em; }",
+	".wg-type { color:#374151; line-height:1; margin-top:.2em; }",
 	".wg-type svg { display:inline; vertical-align:-.12em; width:1.2em; height:1.2em; }",
-	".wg-col.wg-drop { outline:2px dashed #4a90d9; outline-offset:-3px; background:rgba(74,144,217,.10); }",
+	".wg-card .wg-type svg { width:1.55em; height:1.55em; }",
+	".wg-col.wg-drop { outline:2px dashed #2563eb; outline-offset:-3px; background:rgba(37,99,235,.08); }",
 	".wg-menu button { display:block; width:100%; margin:.25em 0; }",
 	"/* #47: toolbar (search, Online-only switch, Board|List, + Add) */",
-	".wg-toolbar { display:flex; flex-wrap:wrap; gap:.75em; align-items:center; margin:1em 0; }",
-	".wg-search { flex:1 1 14em; min-width:10em; }",
-	".wg-switch { display:inline-flex; align-items:center; gap:.45em; cursor:pointer; white-space:nowrap; }",
+	".wg-toolbar { display:flex; flex-wrap:wrap; gap:.9em; align-items:center; margin:1.1em 0 1.2em; }",
+	".wg-searchbox { flex:1 1 16em; min-width:10em; position:relative; display:flex; align-items:center; }",
+	".wg-searchbox > .wg-ic { position:absolute; left:.8em; top:50%; transform:translateY(-50%); display:flex; pointer-events:none; }",
+	".wg-searchbox svg { width:1.1em; height:1.1em; color:#6b7280; }",
+	".wg-sync { display:inline-flex; align-items:center; gap:.45em; padding:.3em .8em; border-radius:999px; font-size:.9em; font-weight:600; }",
+	".wg-sync-dot { width:.55em; height:.55em; border-radius:50%; background:currentColor; }",
+	".wg-sync-ok { background:#dcfce7; color:#15803d; }",
+	".wg-sync-drift { background:#fee2e2; color:#b91c1c; }",
+	".wg-sync-unknown { background:#f3f4f6; color:#6b7280; }",
+	":root[data-darkmode=\"true\"] .wg-sync-ok { background:rgba(34,197,94,.15); color:#4ade80; }",
+	":root[data-darkmode=\"true\"] .wg-sync-drift { background:rgba(239,68,68,.15); color:#f87171; }",
+	".wg-toolbar input.wg-search { width:100%; height:2.5em; box-sizing:border-box; padding:0 .9em 0 2.5em; margin:0;",
+	"\tborder:1px solid #d1d5db; border-radius:8px; background:#fff; color:#111827; font-size:.95em; box-shadow:none; }",
+	".wg-toolbar input.wg-search:focus { border-color:#2563eb; outline:none; box-shadow:0 0 0 3px rgba(37,99,235,.15); }",
+	".wg-switch { display:inline-flex; align-items:center; gap:.6em; cursor:pointer; white-space:nowrap; color:#374151; }",
 	".wg-switch input { position:absolute; opacity:0; width:0; height:0; }",
-	".wg-switch-track { display:inline-block; width:2.1em; height:1.15em; border-radius:.6em;",
-	"\tbackground:rgba(128,128,128,.4); position:relative; transition:background .15s; }",
-	".wg-switch-track::after { content:''; position:absolute; top:.12em; left:.12em; width:.9em; height:.9em;",
-	"\tborder-radius:50%; background:#fff; transition:left .15s; }",
+	".wg-switch-track { display:inline-block; width:2.5em; height:1.4em; border-radius:.7em;",
+	"\tbackground:#d1d5db; position:relative; transition:background .15s; }",
+	".wg-switch-track::after { content:''; position:absolute; top:.15em; left:.15em; width:1.1em; height:1.1em;",
+	"\tborder-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:left .15s; }",
 	".wg-switch input:checked ~ .wg-switch-track { background:#2563eb; }",
-	".wg-switch input:checked ~ .wg-switch-track::after { left:1.05em; }",
+	".wg-switch input:checked ~ .wg-switch-track::after { left:1.25em; }",
+	".wg-toolbar .wg-tbtn { display:inline-flex; align-items:center; gap:.5em; height:2.5em; box-sizing:border-box; margin:0;",
+	"\tpadding:0 1.1em; border-radius:8px; border:1px solid #d1d5db; background:#fff; color:#374151;",
+	"\tfont-weight:500; line-height:1; box-shadow:none; text-transform:none; cursor:pointer; }",
+	".wg-toolbar .wg-tbtn:hover { border-color:#9ca3af; background:#f9fafb; }",
+	".wg-toolbar .wg-tbtn svg { width:1.05em; height:1.05em; }",
+	".wg-toolbar .wg-tbtn-primary { background:#2563eb; border-color:#2563eb; color:#fff; }",
+	".wg-toolbar .wg-tbtn-primary:hover { background:#1d4ed8; border-color:#1d4ed8; }",
 	".wg-switch input:focus-visible ~ .wg-switch-track { outline:2px solid #4a90d9; outline-offset:1px; }",
 	".wg-viewtoggle { display:inline-flex; }",
 	".wg-viewtoggle .btn { margin:0; }",
@@ -404,23 +453,48 @@ var BOARD_CSS = [
 	".wg-viewtoggle .btn:first-child { border-radius:4px 0 0 4px; }",
 	".wg-viewtoggle .btn:last-child { border-radius:0 4px 4px 0; }",
 	"/* #47: per-column add + New group tile */",
-	".wg-col-add { border-top:1px solid rgba(128,128,128,.25); text-align:center; padding:2px; }",
-	".wg-add-devices { background:none; border:none; color:#2563eb; cursor:pointer; padding:4px; }",
-	".wg-add-devices:hover { text-decoration:underline; }",
-	".wg-newgroup { flex:0 0 9em; min-width:9em; max-width:11em; min-height:6em; display:flex;",
-	"\talign-items:center; justify-content:center; background:transparent; border-style:dashed; }",
-	".wg-newgroup-btn { background:none; border:none; color:#2563eb; cursor:pointer; }",
+	".wg-col-add { border-top:1px solid #e5e7eb; text-align:center; padding:6px; }",
+	".wg-add-devices { background:none; border:none; color:#2563eb; cursor:pointer; padding:5px 8px; font-weight:500; border-radius:6px; }",
+	".wg-add-devices:hover { background:rgba(37,99,235,.08); }",
+	".wg-newgroup { flex:0 0 8.5em; min-width:8.5em; max-width:10em; min-height:10.5em; display:flex;",
+	"\talign-items:center; justify-content:center; background:transparent; border:1.5px dashed #cbd5e1; }",
+	".wg-newgroup-btn { background:none; border:none; color:#2563eb; cursor:pointer; font-weight:500;",
+	"\tdisplay:flex; flex-direction:column; align-items:center; gap:.5em; padding:1em; }",
+	".wg-newgroup-btn svg { width:1.6em; height:1.6em; }",
 	".wg-newgroup-btn:hover { text-decoration:underline; }",
-	"/* #47: header + footer */",
-	".wg-header { display:flex; align-items:baseline; gap:1em; flex-wrap:wrap; }",
-	".wg-subtitle { opacity:.6; }",
-	".wg-footer { display:flex; justify-content:space-between; align-items:center; gap:1em; flex-wrap:wrap; margin-top:1em; opacity:.85; }",
+	"/* #47: header + footer (#53: shield mark, stacked title, prototype spacing) */",
+	".wg-header { display:flex; align-items:center; gap:.9em 1.6em; flex-wrap:wrap; margin:.2em 0 .2em; }",
+	".wg-brand { display:flex; align-items:center; gap:.75em; }",
+	".wg-logo { width:2.6em; height:2.6em; color:#2563eb; flex:0 0 auto; }",
+	".wg-brand h2 { margin:0; font-size:1.6em; line-height:1.15; font-weight:700; }",
+	".wg-subtitle { color:#6b7280; display:block; margin-top:.1em; }",
+	".wg-header .wg-pill-ok { color:#16a34a; font-weight:500; }",
+	".wg-footer { display:flex; justify-content:space-between; align-items:center; gap:1em; flex-wrap:wrap;",
+	"\tmargin-top:1.4em; padding-top:1em; border-top:1px solid #e5e7eb; color:#4b5563; font-size:.92em; }",
 	".wg-pill .wg-dot { margin-right:.2em; }",
 	".wg-pill-ok .wg-dot { background:#22c55e; }",
 	".wg-pill-pending .wg-dot { background:#ea580c; }",
 	".wg-pill-drift .wg-dot { background:#d9534f; }",
 	".wg-lease-flash { outline:2px solid #4a90d9; outline-offset:2px; }",
-	".wg-hint { opacity:.55; font-size:.85em; margin-bottom:.5em; }",
+	"/* #53: the lease-add panel is a collapsible strip on the board (opened by",
+	" * + Add > Add device and the per-column + Add devices), not a fixture */",
+	".wg-lease-panel { display:flex; align-items:center; flex-wrap:wrap; gap:.5em; background:#f8fafc;",
+	"\tborder:1px solid #dbe3ee; border-radius:10px; padding:.7em .9em; margin:0 0 1.1em; }",
+	".wg-lease-panel.wg-collapsed { display:none; }",
+	".wg-lease-panel label { font-weight:500; margin-right:.3em; }",
+	".wg-lease-close { margin-left:auto; background:none; border:none; cursor:pointer; color:#6b7280; font-size:1.2em; line-height:1; padding:0 .3em; }",
+	".wg-lease-close:hover { color:#111827; }",
+	".wg-hint { color:#6b7280; font-size:.88em; text-align:center; margin:1.1em 0 0; display:flex;",
+	"\talign-items:center; justify-content:center; gap:.5em; }",
+	".wg-hint svg { width:1.15em; height:1.15em; }",
+	"/* #53: bootstrap dark mode - same layout, dark surfaces */",
+	":root[data-darkmode=\"true\"] .wg-col { background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.10); }",
+	":root[data-darkmode=\"true\"] .wg-card { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12); box-shadow:none; }",
+	":root[data-darkmode=\"true\"] .wg-toolbar input.wg-search, :root[data-darkmode=\"true\"] .wg-toolbar .wg-tbtn:not(.wg-tbtn-primary)",
+	"\t{ background:transparent; color:inherit; border-color:rgba(255,255,255,.2); }",
+	":root[data-darkmode=\"true\"] .wg-lease-panel { background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.12); }",
+	":root[data-darkmode=\"true\"] .wg-type, :root[data-darkmode=\"true\"] .wg-card .wg-status.wg-on, :root[data-darkmode=\"true\"] .wg-switch { color:inherit; }",
+	":root[data-darkmode=\"true\"] .wg-col-add, :root[data-darkmode=\"true\"] .wg-footer { border-color:rgba(255,255,255,.10); }",
 	"/* #49: Groups & Routes page */",
 	".wg-tabs { display:flex; gap:.25em; border-bottom:1px solid rgba(128,128,128,.25); margin:.75em 0; }",
 	".wg-tab { background:none; border:none; border-bottom:2px solid transparent; padding:.45em .9em; cursor:pointer; opacity:.6; font-size:1em; }",
@@ -625,6 +699,13 @@ function updateStatusNode(node) {
 			state.statusOk === false ? 'DRIFT: ' : 'nft: ',
 			state.statusText);
 	node.innerHTML = '';
+	if (state.statusCompact) { /* #53: prototype pill */
+		var kind = state.statusOk === true ? 'ok' : (state.statusOk === false ? 'drift' : 'unknown');
+		node.appendChild(E('span', { 'class': 'wg-sync wg-sync-' + kind }, [
+			E('span', { 'class': 'wg-sync-dot' }), label
+		]));
+		return;
+	}
 	node.appendChild(E('span', { 'style': 'font-weight:bold' }, [
 		E('span', { 'style': 'color:%s'.format(dot) }, '● '), label
 	]));
@@ -951,6 +1032,8 @@ function leaseFocus(group) {
 	var panel = state.leasePanel;
 	if (!panel)
 		return;
+	/* #53: the board's panel is collapsed until asked for */
+	panel.classList.remove('wg-collapsed');
 	if (typeof panel.scrollIntoView == 'function') {
 		try { panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
 	}
@@ -989,8 +1072,8 @@ function buildBoard() {
 		if (descr) /* #42: the description is the column tooltip */
 			headAttrs['title'] = descr;
 		var titleContent = [];
-		if (color) /* #42: palette marker dot */
-			titleContent.push(E('span', { 'class': 'wg-dot', 'style': 'background:%s'.format(color) }, []));
+		/* #42: palette marker dot; #53: neutral default when unset */
+		titleContent.push(E('span', { 'class': 'wg-dot', 'style': 'background:%s'.format(color || DEFAULT_GROUP_COLOR) }, []));
 		titleContent.push(title);
 		var col = E('div', { 'class': 'wg-col', 'data-group': key }, [
 			E('div', headAttrs, [
@@ -1090,7 +1173,7 @@ function buildBoard() {
 				if (u && typeof location != 'undefined')
 					location.href = u;
 			}
-		}, [ '+ ' + _('New group') ])
+		}, [ uiIcon('plusCircle'), _('New group') ])
 	]));
 
 	root.appendChild(board);
@@ -3960,7 +4043,10 @@ function buildDevicesGrid() {
 
 /* ---------- DHCP lease panel (overview) ---------- */
 
-function buildLeasePanel() {
+/* opts.collapsible (#53, the overview board): the panel starts collapsed,
+ * leaseFocus() opens it and a close button folds it back */
+function buildLeasePanel(opts) {
+	opts = opts || {};
 	var known = knownMacMap();
 
 	var leaseSel = E('select', { 'class': 'cbi-input-select', 'style': 'min-width:24em', 'data-wg': 'lease' });
@@ -4008,10 +4094,23 @@ function buildLeasePanel() {
 		})
 	}, [ _('Add device') ]);
 
-	return E('div', { 'class': 'cbi-map-descr', 'style': 'margin-bottom:1em' }, [
-		E('label', { 'style': 'margin-right:.5em' }, [ _('Add from DHCP leases:') ]),
-		leaseSel, ' ', groupSel, ' ', btn
+	if (!opts.collapsible)
+		return E('div', { 'class': 'cbi-map-descr', 'style': 'margin-bottom:1em' }, [
+			E('label', { 'style': 'margin-right:.5em' }, [ _('Add from DHCP leases:') ]),
+			leaseSel, ' ', groupSel, ' ', btn
+		]);
+
+	var panel = E('div', { 'class': 'wg-lease-panel wg-collapsed' }, [
+		E('label', {}, [ _('Add from DHCP leases:') ]),
+		leaseSel, groupSel, btn
 	]);
+	panel.appendChild(E('button', {
+		'class': 'wg-lease-close',
+		'title': _('Close'),
+		'aria-label': _('Close'),
+		'click': function() { panel.classList.add('wg-collapsed'); }
+	}, [ '×' ]));
+	return panel;
 }
 
 /* ---------- Save & Apply (footer button and lease-add): commit UCI via
@@ -4053,6 +4152,9 @@ return L.Class.extend({
 
 	state: state,
 	BOARD_CSS: BOARD_CSS,
+	UI_SVG: UI_SVG,
+	uiIcon: uiIcon,
+	DEFAULT_GROUP_COLOR: DEFAULT_GROUP_COLOR,
 	callWanguard: callWanguard,
 	callLeaseFile: callLeaseFile,
 	callIfaceDump: callIfaceDump,
