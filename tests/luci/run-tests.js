@@ -1538,6 +1538,16 @@ scenario('G1 parseWanstatus (#49)', 'board47.uci', async (wg, tag) => {
 	ok(tag + ' trailing note ignored', r.wan['note:'] === undefined);
 	assertEq(tag + ' old CLI (no output) degrades', Object.keys(wg.parseWanstatus('').wan).length, 0);
 	assertEq(tag + ' garbage rows skipped', Object.keys(wg.parseWanstatus('x y z\n').wan).length, 0);
+	const W25 = 'WAN      DEVICE         STATE        RTT(s)    ANCHORS   WINDOW(ms)  SINCE\n' +
+		'wan      eth1           degraded     0.412     2/2       405/430     01.01 20:00:00\n' +
+		'wan2     eth2           up           0.030     2/2       -           -\n\n';
+	const r25 = wg.parseWanstatus(W25);
+	assertEq(tag + ' #25 degraded state', r25.wan.wan.state, 'degraded');
+	assertEq(tag + ' #25 window avg/max', r25.wan.wan.window, '405/430');
+	assertEq(tag + ' #25 since after window', r25.wan.wan.since, '01.01 20:00:00');
+	assertEq(tag + ' #25 window off', r25.wan.wan2.window, '-');
+	const o25 = wg.parseWanstatus(WANS).wan;
+	assertEq(tag + ' #25 old format has no window', o25[Object.keys(o25)[0]].window, '');
 });
 
 /* --- G2: routeCards — classification, mihomo, wanstatus, degradations --- */
@@ -2526,6 +2536,8 @@ scenario('GN3 eventView mapping (#50)', null, async (wg, tag) => {
 	assertEq(tag + ' drift error', wg.eventView({ ts: 1, code: 'drift', detail: 'x' }).icon, 'error');
 	assertEq(tag + ' failover warn', wg.eventView({ ts: 1, code: 'failover', detail: 'm>w2' }).icon, 'warn');
 	assertEq(tag + ' lbover warn', wg.eventView({ ts: 1, code: 'lbover', detail: 'lb:w2>w1' }).icon, 'warn');
+	assertEq(tag + ' degraded warn (#25)', wg.eventView({ ts: 1, code: 'degraded', detail: 'wan' }).icon, 'warn');
+	assertEq(tag + ' recovered ok (#25)', wg.eventView({ ts: 1, code: 'recovered', detail: 'wan' }).icon, 'ok');
 	assertEq(tag + ' unknown code falls back warn', wg.eventView({ ts: 1, code: 'wat', detail: '?' }).icon, 'warn');
 });
 

@@ -651,18 +651,24 @@ function parseGrouplist(out) {
  * liveness). */
 function parseWanstatus(out) {
 	var wan = {};
+	var win = false; /* #25: WINDOW(ms) column (avg/max) on new CLIs */
 	(out || '').split('\n').some(function(line) {
 		var f = line.trim().split(/\s+/);
 		if (!f[0])
 			return true; /* blank line = end of the WAN section */
-		if (f.length < 6 || (f[0] == 'WAN' && f[1] == 'DEVICE'))
-			return false; /* header row / too short — skip */
+		if (f[0] == 'WAN' && f[1] == 'DEVICE') {
+			win = (f[5] == 'WINDOW(ms)');
+			return false; /* header row */
+		}
+		if (f.length < (win ? 7 : 6))
+			return false; /* too short — skip */
 		wan[f[0]] = {
 			device: f[1],
 			state: f[2],
 			rtt: f[3],
 			anchors: f[4],
-			since: f.slice(5).join(' ')
+			window: win ? f[5] : '',
+			since: f.slice(win ? 6 : 5).join(' ')
 		};
 		return false;
 	});
@@ -1495,7 +1501,8 @@ function routeCards() {
 		cards.push({
 			name: name, type: type, up: up,
 			device: w.device || '', wstate: w.state || '',
-			rtt: w.rtt || '', anchors: w.anchors || '', since: w.since || ''
+			rtt: w.rtt || '', anchors: w.anchors || '', since: w.since || '',
+			window: (w.window && w.window != '-') ? w.window : ''
 		});
 	};
 	(state.allIfaces || []).forEach(function(i) {
@@ -1608,6 +1615,7 @@ function routeCard(c, detail) {
 			[ _('State'), c.wstate || (c.up === true ? 'up' : (c.up === false ? 'down' : '?')) ],
 			[ _('RTT(s)'), c.rtt ],
 			[ _('Anchors'), c.anchors ],
+			[ _('RTT window avg/max (ms)'), c.window ],
 			[ _('Since'), c.since ]
 		].forEach(function(p) {
 			lines.appendChild(E('div', {}, [ p[0] + ': ' + ((p[1] && p[1] != '-') ? p[1] : '-') ]));
@@ -3051,6 +3059,8 @@ function eventView(ev) {
 		failback:         [ 'ok', _('Failback: %s').format(ev.detail) ],
 		failover:         [ 'warn', _('Failover: %s').format(ev.detail) ],
 		lbover:           [ 'warn', _('LB overflow: %s').format(ev.detail) ],
+		degraded:         [ 'warn', _('Degraded (high RTT): %s').format(ev.detail) ],
+		recovered:        [ 'ok', _('RTT recovered: %s').format(ev.detail) ],
 		drift:            [ 'error', _('Drift detected: %s').format(ev.detail) ],
 		apply_err:        [ 'error', _('Apply error: %s').format(ev.detail) ]
 	};
