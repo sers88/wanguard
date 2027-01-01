@@ -2472,10 +2472,24 @@ var DEV_COLS = [
 	[ 'status', 'Status' ]
 ];
 
+/* UX pass: the Segment column and filter show only once a segment is in
+ * use (any member carries one) or the segment filter is active - an all-dash
+ * column is noise for setups without LAN segments (#121 stays opt-in) */
+function segmentsInUse() {
+	if (state.devTable.segmentFilter)
+		return true;
+	return (uci.sections('wanguard', 'member') || []).some(function(m) { return !!m.segment; });
+}
+
+function devCols() {
+	var seg = segmentsInUse();
+	return DEV_COLS.filter(function(c) { return seg || c[0] != 'segment'; });
+}
+
 function devSortHead() {
 	var t = state.devTable;
 	var tr = E('tr', {}, [ E('th', { 'class': 'wg-dcheck' }, [ '\u00a0' ]) ]);
-	DEV_COLS.forEach(function(c) {
+	devCols().forEach(function(c) {
 		var mark = (t.sortKey == c[0]) ? ((t.sortDir == 'asc') ? ' ▲' : ' ▼') : ' ↕';
 		tr.appendChild(E('th', {}, [
 			E('button', {
@@ -2537,8 +2551,8 @@ function devRow(r, gmap) {
 		routeTd,
 		/* #142: the chip lives in its own sortable column (moved out of
 		 * the name cell); dash for non-segmented rows */
-		E('td', {}, r.segment ? [ segChip(r.segment) ] :
-			[ E('span', { 'class': 'wg-unassigned' }, [ '—' ]) ]),
+		segmentsInUse() ? E('td', {}, r.segment ? [ segChip(r.segment) ] :
+			[ E('span', { 'class': 'wg-unassigned' }, [ '—' ]) ]) : E([]),
 		E('td', {}, [ E('span', { 'class': r.online ? 'wg-on' : 'wg-off' },
 			[ (r.online ? '● ' : '○ ') + (r.online ? _('Online') : _('Offline')) ]) ])
 	]);
@@ -2602,7 +2616,7 @@ function buildDevicesToolbar() {
 	});
 
 	return E('div', { 'class': 'wg-toolbar' }, [
-		search, grpSel, segSel,
+		search, grpSel, segmentsInUse() ? segSel : E([]),
 		E('label', { 'class': 'wg-switch' }, [
 			sw, E('span', { 'class': 'wg-switch-track' }, []), _('Online only')
 		]),

@@ -1945,7 +1945,8 @@ scenario('D1 devices table build (#48)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' unassigned row labels itself', flat(m99.children[3]), 'Unassigned');
 	assertEq(tag + ' work route chip', flat(m02.children[4]), 'wg_vpn · VPN');
 	assertEq(tag + ' unassigned route dash', flat(m99.children[4]), '—');
-	assertEq(tag + ' segment dash without the #121 col6 (#142)', flat(m01.children[5]), '—');
+	assertEq(tag + ' no segment in use: the segment cell is hidden (UX)', flat(m01.children[5]), '');
+	ok(tag + ' no segment in use: no Segment header or filter (UX)', flat(r.root).indexOf('Segment') === -1 && !findByWg(r.root, 'dev-segment-filter'), flat(r.root));
 	assertEq(tag + ' IP cell', flat(m01.children[2]), '192.168.200.79');
 	ok(tag + ' online marker', flat(m01.children[6]).indexOf('Online') !== -1, flat(m01.children[6]));
 	ok(tag + ' offline marker', flat(m99.children[6]).indexOf('Offline') !== -1);
