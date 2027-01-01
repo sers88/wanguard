@@ -692,6 +692,12 @@ function parseStatus(res) {
 
 /* ---------- header (sync pill + counters, issue #46) ---------- */
 
+/* "1 device in 1 group" / "7 devices in 4 groups" (UX pass) */
+function countLabel(devs, groups) {
+	return '%d %s in %d %s'.format(devs, (devs == 1) ? _('device') : _('devices'),
+		groups, (groups == 1) ? _('group') : _('groups'));
+}
+
 function updateStatusNode(node) {
 	var dot = state.statusOk === true ? '#5cb85c' : (state.statusOk === false ? '#d9534f' : '#999');
 	var label;
@@ -699,11 +705,11 @@ function updateStatusNode(node) {
 		label = (state.statusOk === true) ? _('Rules synchronized')
 			: (state.statusOk === false ? 'DRIFT: %s'.format(state.statusText) : state.statusText);
 	else
-		label = '%d device(s) · %d group(s) · %s%s'.format(
-			state.memberCount,
-			(uci.sections('wanguard', 'group') || []).length,
-			state.statusOk === false ? 'DRIFT: ' : 'nft: ',
-			state.statusText);
+		label = '%s · %s'.format(
+			countLabel(state.memberCount, (uci.sections('wanguard', 'group') || []).length),
+			(state.statusOk === true) ? _('rules in sync')
+				: (state.statusOk === false ? _('rules out of sync (%s) - apply to fix').format(state.statusText)
+					: state.statusText));
 	node.innerHTML = '';
 	if (state.statusCompact) { /* #53: prototype pill */
 		var kind = state.statusOk === true ? 'ok' : (state.statusOk === false ? 'drift' : 'unknown');
@@ -1577,6 +1583,12 @@ function buildGrTabs() {
 
 /* one route card; detail = the Routes tab variant (state/device/RTT/
  * anchors/since lines), the groups-tab strip shows the compact form */
+/* wanstatus prints RTT in seconds ("0.030"); people read milliseconds */
+function rttMs(s) {
+	var v = parseFloat(s);
+	return isNaN(v) ? s : '%d ms'.format(Math.round(v * 1000));
+}
+
 function routeCard(c, detail) {
 	var mark, markCls;
 	if (c.up === true) {
@@ -1602,9 +1614,9 @@ function routeCard(c, detail) {
 	if (c.device && c.device != '-')
 		subs.push(c.device);
 	if (c.rtt && c.rtt != '-')
-		subs.push('RTT ' + c.rtt);
+		subs.push(_('ping %s').format(rttMs(c.rtt)));
 	if (c.anchors && c.anchors != '-')
-		subs.push(_('anchors') + ' ' + c.anchors);
+		subs.push(_('%s checks ok').format(c.anchors));
 	if (!subs.length)
 		subs.push(c.up === true ? _('up') : (c.up === false ? _('down') : ''));
 	card.appendChild(E('div', { 'class': 'wg-rcard-sub' }, [ subs.join(' · ') ]));
@@ -1613,9 +1625,9 @@ function routeCard(c, detail) {
 		[
 			[ _('Device'), c.device ],
 			[ _('State'), c.wstate || (c.up === true ? 'up' : (c.up === false ? 'down' : '?')) ],
-			[ _('RTT(s)'), c.rtt ],
-			[ _('Anchors'), c.anchors ],
-			[ _('RTT window avg/max (ms)'), c.window ],
+			[ _('Ping'), (c.rtt && c.rtt != '-') ? rttMs(c.rtt) : c.rtt ],
+			[ _('Probe targets reachable'), c.anchors ],
+			[ _('Ping over recent checks, avg/max (ms)'), c.window ],
 			[ _('Since'), c.since ]
 		].forEach(function(p) {
 			lines.appendChild(E('div', {}, [ p[0] + ': ' + ((p[1] && p[1] != '-') ? p[1] : '-') ]));
