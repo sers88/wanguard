@@ -1328,7 +1328,7 @@ scenario('B6 footer totals + pending pill (#47)', 'board47.uci', async (wg, tag)
 	ok(tag + ' compact header pill', flat(hd).indexOf('Rules synchronized') !== -1, flat(hd));
 	wg.state.statusCompact = false;
 	wg.updateStatusNode(hd);
-	ok(tag + ' plain header keeps counters', flat(hd).indexOf('device(s)') !== -1, flat(hd));
+	ok(tag + ' plain header keeps counters', flat(hd).indexOf(' in 4 groups · rules in sync') !== -1, flat(hd));
 	UCI.set('wanguard', 'anon_member_1', 'group', 'media');
 	wg.updateBoardFooter();
 	ok(tag + ' staged edit -> pending pill', flat(foot.children[1]).indexOf('pending') !== -1, flat(foot.children[1]));
@@ -1714,7 +1714,7 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	/* routes strip under the table */
 	const fr = findRouteCard(root, 'wan1-dev');
 	ok(tag + ' routes strip card', !!fr);
-	ok(tag + ' strip card carries wanstatus', flat(fr).indexOf('RTT 0.012') !== -1, flat(fr));
+	ok(tag + ' strip card carries wanstatus', flat(fr).indexOf('ping 12 ms · 2/2 checks ok') !== -1, flat(fr));
 
 	wg.setGroupFilter('wor');
 	wg.rebuildGroupsPage();
@@ -1730,7 +1730,7 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	findByWg(wg.state.groupsRoot, 'tab-routes').listeners['click'][0]();
 	assertEq(tag + ' tab persisted', localStorageStub.getItem('wanguard-gr-tab'), 'routes');
 	const rt = findRouteCard(wg.state.groupsRoot, 'wan1-dev');
-	ok(tag + ' routes tab detail lines', flat(rt).indexOf('RTT(s): 0.012') !== -1 && flat(rt).indexOf('Since: 01.10 12:00:00') !== -1, flat(rt));
+	ok(tag + ' routes tab detail lines', flat(rt).indexOf('Ping: 12 ms') !== -1 && flat(rt).indexOf('Probe targets reachable: 2/2') !== -1 && flat(rt).indexOf('Since: 01.10 12:00:00') !== -1, flat(rt));
 	ok(tag + ' New route button present', !!findByWg(wg.state.groupsRoot, 'route-new'));
 	findByWg(wg.state.groupsRoot, 'route-new').listeners['click'][0]();
 	assertEq(tag + ' New route -> Interfaces (LuCI 25.12 menu, #55)',
@@ -1945,7 +1945,8 @@ scenario('D1 devices table build (#48)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' unassigned row labels itself', flat(m99.children[3]), 'Unassigned');
 	assertEq(tag + ' work route chip', flat(m02.children[4]), 'wg_vpn · VPN');
 	assertEq(tag + ' unassigned route dash', flat(m99.children[4]), '—');
-	assertEq(tag + ' segment dash without the #121 col6 (#142)', flat(m01.children[5]), '—');
+	assertEq(tag + ' no segment in use: the segment cell is hidden (UX)', flat(m01.children[5]), '');
+	ok(tag + ' no segment in use: no Segment header or filter (UX)', flat(r.root).indexOf('Segment') === -1 && !findByWg(r.root, 'dev-segment-filter'), flat(r.root));
 	assertEq(tag + ' IP cell', flat(m01.children[2]), '192.168.200.79');
 	ok(tag + ' online marker', flat(m01.children[6]).indexOf('Online') !== -1, flat(m01.children[6]));
 	ok(tag + ' offline marker', flat(m99.children[6]).indexOf('Offline') !== -1);
