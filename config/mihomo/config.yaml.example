@@ -170,7 +170,7 @@ rules:
   - DOMAIN-SUFFIX,lscr.io,<PROXY_NAME>
   # Custom additions (a media service; some public resolvers answer these
   # with a bare CNAME and no A record, so they are pinned here)
-  - DOMAIN-SUFFIX,kino.watch,<PROXY_NAME>
+  - DOMAIN-SUFFIX,video.example,<PROXY_NAME>
   - DOMAIN-SUFFIX,cdn-service.space,<PROXY_NAME>
   - DOMAIN-SUFFIX,srvkp.com,<PROXY_NAME>
   - DOMAIN-SUFFIX,staticpop.net,<PROXY_NAME>
