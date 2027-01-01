@@ -375,7 +375,7 @@ per-column route chips (`iface · WAN`, `iface · VPN` for wireguard proto,
 opens the move menu (drag stays the primary path), the Unassigned
 column, a per-column "Add devices" shortcut into the DHCP lease panel,
 a "New group" tile and an honest footer: global totals plus a staged-
-changes pill fed by `uci.changes` — the same source as the "Unsaved
+changes pill fed by `uci.changes()` — the same source as the "Unsaved
 changes" badge; DRIFT keeps the board read-only. The former in-page
 table mode is retired: grids live on the Devices and Groups & Routes
 pages.
