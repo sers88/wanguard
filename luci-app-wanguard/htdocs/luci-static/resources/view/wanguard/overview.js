@@ -27,9 +27,15 @@ return view.extend({
 		wg.updateStatusNode(statusNode);
 		wg.state.statusNode = statusNode;
 
+		/* #53: prototype header - shield mark, stacked title, sync pill */
 		var header = E('div', { 'class': 'wg-header' }, [
-			E('h2', { 'style': 'margin:0; display:inline' }, [ _('Wanguard') ]),
-			E('span', { 'class': 'wg-subtitle' }, [ _('Device routing') ]),
+			E('div', { 'class': 'wg-brand' }, [
+				wg.uiIcon('shield', 'wg-logo'),
+				E('div', {}, [
+					E('h2', {}, [ _('Wanguard') ]),
+					E('span', { 'class': 'wg-subtitle' }, [ _('Device routing') ])
+				])
+			]),
 			statusNode
 		]);
 
@@ -60,17 +66,17 @@ return view.extend({
 		this._sw = sw;
 
 		this._btnDevices = E('button', {
-			'class': 'btn cbi-button',
+			'class': 'btn cbi-button wg-tbtn',
 			'title': _('Devices table: sorting, bulk moves and device details'),
 			'click': function() {
 				location.href = L.url('admin/network/wanguard/devices');
 			}
-		}, [ _('Devices') ]);
+		}, [ wg.uiIcon('list'), _('Devices') ]);
 
 		this._btnAdd = E('button', {
-			'class': 'btn cbi-button cbi-button-action',
+			'class': 'btn cbi-button cbi-button-action wg-tbtn wg-tbtn-primary',
 			'click': ui.createHandlerFn(this, function() { self.showAddMenu(); })
-		}, [ '+ ' + _('Add') + ' \u25be' ]);
+		}, [ wg.uiIcon('plus'), _('Add'), wg.uiIcon('chevron') ]);
 
 		wg.state.boardWrap = E('div');
 		wg.state.saveHost = this;
@@ -78,9 +84,11 @@ return view.extend({
 		var root = E([
 			E('style', { 'type': 'text/css' }, [ wg.BOARD_CSS ]),
 			header,
-			wg.state.leasePanel = wg.buildLeasePanel(),
+			/* #53: toolbar right under the header (prototype), the lease
+			 * panel folds out below it on demand, the hint sits under the
+			 * board */
 			E('div', { 'class': 'wg-toolbar' }, [
-				this._search,
+				E('div', { 'class': 'wg-searchbox' }, [ wg.uiIcon('search'), this._search ]),
 				E('label', { 'class': 'wg-switch' }, [
 					sw,
 					E('span', { 'class': 'wg-switch-track' }, []),
@@ -89,10 +97,12 @@ return view.extend({
 				this._btnDevices,
 				this._btnAdd
 			]),
+			wg.state.leasePanel = wg.buildLeasePanel({ collapsible: true }),
+			wg.state.boardWrap,
 			E('div', { 'class': 'wg-hint' }, [
+				wg.uiIcon('move'),
 				_('Drag devices between groups, or tap a card for the move menu.')
 			]),
-			wg.state.boardWrap,
 			wg.buildBoardFooter()
 		]);
 
