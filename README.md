@@ -1,78 +1,71 @@
 # wanguard
 
-**Per-device WAN routing for OpenWrt** — named groups of LAN clients (by MAC),
-each group pinned to any WAN interface (direct) or to a mihomo proxy, with a
-LuCI kanban board and an idempotent generator that renders the whole data plane
-from a single UCI config. Move client devices between WAN uplinks: named
-MAC-address groups, each bound to its own netifd interface (direct) or routed
-through mihomo (proxy, single). Everything is managed from
-`/etc/config/wanguard`.
+**Per-device WAN routing for OpenWrt.** Put LAN devices into named groups
+and send each group out through the uplink you choose: a specific WAN, a
+VPN interface, a weighted mix of several WANs, or a mihomo proxy. A LuCI
+board lets you drag devices between groups; a watchdog moves groups to a
+backup WAN when their uplink dies and back when it recovers.
+
+Typical uses: keep TVs and smart-home gear on one ISP and laptops on
+another, send a single device through a VPN, spread heavy downloads across
+two lines, or route only some devices through a proxy.
+
+Everything lives in one UCI file, `/etc/config/wanguard`. The browser never
+touches the firewall: LuCI edits UCI and the CLI renders the data plane.
+
+## Features
+
+- **Groups by MAC address.** Each group targets one netifd interface
+  (`direct`), several interfaces with weights (`direct-lb`), or mihomo
+  (`proxy`, at most one group). Devices outside any group keep the main
+  routing table.
+- **Idempotent apply.** `wanguard apply` diffs UCI against the live nft
+  sets, ip rules and routing tables and changes only what differs - no
+  flush windows. A keepalive daemon re-runs it every 10 s, so membership
+  survives mihomo restarts, firewall reloads and reboots.
+- **Failover and failback.** The watchdog probes every WAN through its own
+  interface. A dead uplink moves its groups to the first live backup (in the
+  order you set) and flushes their stale connections; recovery brings them
+  back. Groups can be pinned manually.
+- **Degraded-link signal (optional).** With a latency threshold set, a WAN
+  whose recent probes are consistently slow is reported as degraded - an
+  observation, it does not trigger failover.
+- **Fail-safe by design.** A missing group or dead interface falls back to
+  the main table; a misconfiguration cannot take the whole network offline.
+- **LuCI app** with four pages: an overview board, a devices table, groups
+  and routes, and read-only diagnostics.
+- **Diagnostics.** An event log (apply, drift, failover, flush), a live
+  sync check, per-device inspection (configured vs live route and the
+  matching rules) and a downloadable report without secrets.
+- **LAN segments (optional).** Label a device `isolated` or `guest`; wanguard
+  renders the matching DHCP static lease. Firewall zones stay under your
+  control.
 
 ## How it works
 
 ```
-/etc/config/wanguard  (UCI — the single source of truth)
-        │  wanguard apply   ← idempotent diff, no flush windows
-        ▼
-nft sets mac_<group> + marking/redirect rules (tags wg:<group>:…)
-ip rules (fwmark → table)
-per-group routing tables: default dev <iface> + backup default metric 200
+/etc/config/wanguard   (UCI - the single source of truth)
+        |  wanguard apply   (idempotent diff)
+        v
+nft sets mac_<group> + mark rules      ip rules: fwmark -> table
+per-group routing tables: default via the group's interface (+ backup route)
 ```
 
-- **Deterministic allocation**: proxy → fwmark 300/table 500; direct groups
-  alphabetically → 100, 200, 400… / tables 400+ (300 is reserved for mihomo).
-- **Self-healing**: keepalive reruns `apply` every 10s — membership survives
-  mihomo restarts, nft flushes, and a full reboot.
-- **Fail-safe by construction**: a client outside the sets → main table; a
-  group's dead interface → fallback route; nothing can take the whole
-  internet down.
-- **The browser never touches nft**: LuCI edits UCI and calls `wanguard apply`.
-- **Diagnostics data plane** (#44/#45): read-only CLI surfaces for the LuCI
-- **Board-first overview (#47)**: search by name/IP/MAC, an "Online
-  only" switch, per-column route chips, a pending-changes footer; the
-  List view deep-links to the Devices page.
-- **LAN segments (#121)**: label a member `isolated`/`guest` (board/table
-  chips, `inspect` rows, devices SEGMENT column) and let
-  `wanguard segapply` render the matching `/etc/config/dhcp` static
-  lease (owned `wg_host_*` sections only, dnsmasq reload on change).
-  Firewall access rules stay manual by design.
-  Diagnostics page — `wanguard events [N]` (tmpfs event ring: apply/drift/
-  failover/flush), `wanguard syncstatus`, `wanguard diag`, `wanguard
-  inspect <device>`, and a secrets-free `wanguard diag-report`. See
-  ARCHITECTURE.md §5.
+- Marks and tables are allocated deterministically: the proxy group gets
+  mark 300 / table 500; direct groups, sorted by name, get 100, 200, 400, ...
+  and tables 400+.
+- The proxy group redirects to mihomo's `redir-port`; mihomo itself decides
+  where that traffic goes.
 
-Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (allocation, tags,
-incident post-mortems, boot order).
-
-## LuCI: WAN Guard (four pages)
-
-**Network → WAN Guard** — four pages, each URL-addressable
-(`…/admin/network/wanguard/overview|devices|groups|diagnostics`).
-**Overview** — columns = groups + Unclassified, cards = clients
-(name/MAC/IP/online). Drag & drop moves a device, applied instantly; tapping a
-card opens a "Move to" menu (touch fallback). DRIFT switches the board to
-read-only until keepalive re-syncs the state. A table view remains for bulk
-edits. **Devices** / **Groups & Routes** — the same grids standalone;
-**Diagnostics** — read-only status over the #44/#45 data plane: four
-live status cards (Configuration / Routing rules / Mihomo / Last sync),
-routing-state tabs (Summary + verbatim IP rules / tables / nftables
-dumps, copyable), the event feed, service health, a device inspector
-(group → configured vs live route → matching nft rules) and a
-`diag-report` download. Old CLIs degrade to "unavailable" panels.
+Internals, allocation rules and design decisions:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Installation
 
-### Via the signed apk feed (the standard way)
-
-The feed is published by CI to the
-[`feed`](https://github.com/sers88/wanguard/tree/feed) branch on a `vX.Y.Z`
-tag push (packages get version `X.Y.Z-r1`). The `packages.adb` index is signed
-with an EC key; the public key is [`keys/wanguard.pem`](keys/wanguard.pem).
-
-On the router (OpenWrt 24.10+/25.x, apk 3.0.x). The packages are
-architecture-independent (`noarch`): shell/ucode scripts and LuCI htdocs,
-nothing is compiled — the same feed installs on any OpenWrt target
-(x86_64, aarch64, mips, ...):
+Requires OpenWrt 24.10+ or 25.x with apk, nftables (fw4) and ucode (ucode,
+ucode-mod-fs, ucode-mod-uci, ucode-mod-ubus - preinstalled on 25.x and
+declared as dependencies). The packages are `noarch` (scripts and LuCI
+files only), so the same feed works on any target.
 
 ```sh
 # 1. trust the feed key
@@ -87,97 +80,146 @@ echo "https://raw.githubusercontent.com/sers88/wanguard/feed/packages/noarch/pac
 apk update
 apk add wanguard luci-app-wanguard
 
-# 4. config (only if absent yet — apk never touches live UCI)
+# 4. start from the example config (only if you have none yet)
 cp /usr/share/wanguard/etc.config.wanguard.example /etc/config/wanguard
 
 # 5. services
 /etc/init.d/wanguard enable && /etc/init.d/wanguard start
-/etc/init.d/wan-watch enable && /etc/init.d/wan-watch start   # optional
+/etc/init.d/wan-watch enable && /etc/init.d/wan-watch start   # optional main-path check
 ```
 
-Updates: `apk update && apk upgrade`. For files that must survive a sysupgrade,
-add them to `/etc/sysupgrade.conf` (`/usr/bin/wanguard*`,
-`/usr/share/wanguard/`, `/etc/init.d/wanguard`, `/etc/init.d/wan-watch`).
+The feed is built by CI from `vX.Y.Z` tags and published to the
+[`feed`](https://github.com/sers88/wanguard/tree/feed) branch; the index is
+signed with [`keys/wanguard.pem`](keys/wanguard.pem). Updates:
+`apk update && apk upgrade`.
 
-**Troubleshooting — silent no-upgrade:** if `apk upgrade` skips
-`wanguard`/`luci-app-wanguard`, check `/etc/apk/world` for version pins
-(`wanguard=1.2.3-r1`) left behind by a versioned `apk add` — apk v3 obeys
-pins and silently no-ops the upgrade. Unpin by re-adding without a version
-(`apk add wanguard luci-app-wanguard`). Never install on the router with
-`apk add pkg=version`: it re-pins the world file and the next documented
-upgrade silently skips again. The same applies to hash-constraint world
-entries (`pkg><base64=`) left by the sysupgrade flow — strip them with
-`sed -i "s/><.*//" /etc/apk/world` (savepoint first).
+**If `apk upgrade` skips wanguard:** look for a version pin such as
+`wanguard=1.2.3-r1` in `/etc/apk/world` (left by `apk add pkg=version`).
+apk obeys pins silently. Re-add without a version:
+`apk add wanguard luci-app-wanguard`. Hash constraints (`pkg><...`) left by
+sysupgrade can be stripped with `sed -i "s/><.*//" /etc/apk/world`.
 
-### Deploy scripts (development)
+To keep the packages across a sysupgrade, list them in
+`/etc/sysupgrade.conf` or reinstall from the feed afterwards.
 
-Requires ssh key access to the router:
+## Quick start
 
-```powershell
-powershell .\scripts\deploy-wanguard.ps1    # CLI + keepalive + init.d + nft skeleton
-powershell .\scripts\deploy-luci.ps1        # LuCI app
+```sh
+# a group that uses the second WAN, and one that goes through a VPN
+wanguard groupadd tv wan2
+wanguard groupadd work vpn
+
+# put devices into them (name is optional)
+wanguard add 02:00:00:00:00:10 tv living-room-tv
+wanguard add 02:00:00:00:00:20 work laptop
+
+wanguard list         # members and sync state
+wanguard wanstatus    # WAN health, RTT, which uplink each group uses now
 ```
 
-**Policy**: production updates must go through the signed feed — push a
-`v*` tag, wait for CI, then `apk update && apk upgrade` on the router.
-The deploy scripts are for development windows only; anything they put on
-the router must be followed by a tag so the feed matches the box again
-(the `wanstatus` ANCHORS column doubles as the skew canary).
+Or open **Network -> WAN Guard** in LuCI and drag devices onto groups;
+changes apply through the usual Save & Apply.
 
-## Repository layout
+A weighted group over two WANs (70/30) in UCI:
 
-| Path | What it is |
+```
+config group 'lb'
+	option type 'direct-lb'
+	list member_iface 'wan1'
+	list member_iface 'wan2'
+	option weight_wan1 '70'
+	option weight_wan2 '30'
+```
+
+Connections stick to the member they started on; a dead member's share
+moves to the live ones. See the commented example config for every option.
+
+## Health checks
+
+- **Probes.** Each WAN is checked with HTTP probes bound to its interface
+  (`wan_anchors`, default Google/Firefox connectivity URLs). `wan_reliability`
+  sets how many probe targets must answer.
+- **Failover.** Three failed checks in a row mark a WAN down; its groups
+  move to the first live interface of their backup list
+  (`wanguard backupset <group> <iface>...`; default: all watched WANs in
+  alphabetical order). Six good checks bring it back.
+- **Manual pin.** `wanguard wanset <group> <iface>` pins a group and the
+  watchdog leaves it alone until `wanguard wanauto <group>`.
+- **Degraded.** `wan_degrade_ms` (0 = off) and `wan_degrade_window`
+  (default 3) report a WAN as degraded when the average probe RTT over the
+  window exceeds the threshold. `wanstatus` shows the window average/max,
+  the event log records `degraded` / `recovered`.
+- **wan-watch** (optional) watches the main path and re-ups the interface
+  when it stays dead.
+
+## CLI reference
+
+| Command | What it does |
 |---|---|
-| `docs/spike-ucode/wand.uc` | the ucode CLI installed as `/usr/bin/wanguard` (tick/flush/apply/CLI, v1.0.5+) |
-| `router/wanguard` | the RETIRED POSIX sh CLI — differential test reference only (not shipped since v1.1.0) |
-| `router/wanguard-keepalive` | procd daemon: apply every 10s |
-| `router/wan-watch` | main-path health check (main group from UCI), `ifup` on death (#18) |
-| `router/init.d/wanguard` | init script (apply at boot) |
-| `router/init.d/wan-watch` | health-check init script |
-| `router/wanguard.nft` | nft table skeleton |
-| `router/etc.config.wanguard.example` | UCI template |
-| `router/wanguard-testmark` | debug: temporary MAC marking |
-| `luci-app-wanguard/` | 4 views + core module + menu.d + acl.d |
-| `apk/build.sh` | apk package build (wanguard + luci-app-wanguard) |
-| `keys/wanguard.pem` | feed signing public key |
-| `scripts/deploy-*.ps1` | scp/ssh deploy to the router (development) |
-| `docs/spike-ucode/` | ucode migration: frozen CLI contract, mock/test harnesses, stage notes |
+| `list` | members and drift status |
+| `add <mac> <group> [name]` / `move` / `remove` | manage members (applies immediately) |
+| `apply` | reconcile UCI with nft, ip rules and routes |
+| `groupadd <name> <iface\|proxy>` / `groupset` / `groupdel` | manage groups |
+| `groupset <name> -label V -color V -description V` | display metadata for LuCI |
+| `grouplist`, `groupmeta`, `devices` | groups, their metadata, LAN clients |
+| `devset <mac> <type\|->` | device icon type for the board |
+| `wanstatus` | WAN states, RTT, home/current uplink per group |
+| `wanset <group> <iface>` / `wanauto <group>` | pin a group / return it to auto |
+| `backupset <group> <iface>...` | backup order for failover |
+| `events [N]`, `syncstatus`, `diag [...]`, `inspect <device>`, `diag-report` | read-only diagnostics |
+| `segset <mac> <segment\|-> [ip]`, `segapply` | LAN segment labels and DHCP leases |
 
-## Requirements
-
-- OpenWrt with apk (24.10+/25.x), nftables (fw4), bash-free busybox sh
-- ucode + ucode-mod-{fs,uci,ubus} (preinstalled on 25.x; declared as
-  package dependencies)
-- For the proxy group: mihomo with `redir-port` + TUN (a fw4 zone for TUN is
-  mandatory)
+`wanguard help` prints the full usage.
 
 ## Compatibility with wanguard-antidpi
 
 The optional add-on [wanguard-antidpi](https://github.com/sers88/wanguard-antidpi)
-ships from its own feed. The packages do not declare versioned
-dependencies on each other; compatibility is a LuCI menu contract, checked
-by the add-on's CI against this repository's tags. Last combination
-accepted on a live router:
+adds an Anti-DPI page to this LuCI app and ships from its own feed. The
+packages have no versioned dependency on each other; compatibility is a
+LuCI menu contract that the add-on's CI checks against this repository's
+tags. Last combination verified together:
 
 | wanguard | luci-app-wanguard | wanguard-antidpi | luci-app-wanguard-antidpi |
 |---|---|---|---|
-| 1.9.8-r1 | 1.9.8-r1 | 1.0.9-r2 | 1.0.9-r2 |
+| 1.9.10-r1 | 1.9.10-r1 | 1.0.9-r3 | 1.0.9-r3 |
 
-Changes that break the add-on side (see CONTRIBUTING.md): the menu.d file
-name and the parent node `admin/network/wanguard`, the Anti-DPI
-placeholder node (order 35, view `wanguard/antidpi-placeholder`), and the
-ACL groups referenced by the merged menu.
+Changes that would break the add-on: the menu.d file name, the parent node
+`admin/network/wanguard`, the Anti-DPI placeholder node (order 35, view
+`wanguard/antidpi-placeholder`) and the ACL groups the merged menu uses.
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Documentation policy (environment-agnostic)
+## Development
 
-This project serves users with their own networks and providers — the
-author's setup is not documented here. Docs, runbooks, examples, and test
-fixtures must not contain ISP names, real LAN addresses or hardware
-identifiers, tariffs, or any other facts specific to one installation.
-Document principles, methodology, and generic examples instead
-(placeholder group names like `wan1`/`wan2`, documented-use address
-ranges). Setup-specific notes belong to private operations notes, not to
-this repository.
+| Path | What it is |
+|---|---|
+| `docs/spike-ucode/wand.uc` | the CLI, installed as `/usr/bin/wanguard` (ucode; the path is historical) |
+| `docs/spike-ucode/00-CLI-CONTRACT.md` | frozen CLI output contract, pinned by golden files |
+| `router/wanguard-keepalive` | procd daemon: apply + watchdog tick every 10 s |
+| `router/wan-watch`, `router/init.d/` | main-path health check and init scripts |
+| `router/wanguard.nft` | nft table skeleton |
+| `router/etc.config.wanguard.example` | commented UCI template |
+| `router/wanguard` | retired POSIX sh CLI, kept only as a differential-test reference |
+| `luci-app-wanguard/` | LuCI views, shared core module, menu and ACL |
+| `apk/build.sh` | builds both apk packages |
+| `tests/` | mock data-plane suite, LuCI view tests (node), golden fixtures |
+| `scripts/deploy-*.ps1` | copy a working tree to a test router over ssh |
+
+Tests run in an `openwrt/rootfs` container (see the CI workflow for the
+exact commands); the LuCI view tests run with plain `node
+tests/luci/run-tests.js`.
+
+Releases go through the signed feed: tag `vX.Y.Z`, let CI build and test,
+then `apk upgrade` on the router. The deploy scripts are for test boxes;
+after using them, tag a release so the router matches the feed again.
+
+## Documentation policy
+
+This project is for people with their own networks and providers, so the
+docs describe principles and generic examples only: placeholder names like
+`wan1`/`wan2`/`vpn`, documentation address ranges (192.0.2.0/24,
+198.51.100.0/24, locally administered MACs). ISP names, real addresses,
+hardware identifiers and other facts of a particular installation do not
+belong in this repository.
 
 ## License
 
