@@ -340,12 +340,15 @@ function parseUci(text, conf) {
 
 const RPC = {
 	canned: {},
+	execLog: [],
 	declare(desc) {
 		return function() {
 			const a = arguments;
 			return new Promise(function(resolve) {
-				if (desc.object === 'file' && desc.method === 'exec')
+				if (desc.object === 'file' && desc.method === 'exec') {
+					RPC.execLog.push(a[0] + ' ' + a[1].join(' '));
 					resolve(RPC.canned['exec:' + a[0] + ':' + a[1].join(' ')] || { stdout: '', stderr: '', code: 0 });
+				}
 				else if (desc.object === 'file' && desc.method === 'read')
 					resolve(RPC.canned['read:' + a[0]] != null ? RPC.canned['read:' + a[0]] : '');
 				else if (desc.object === 'network.interface')
@@ -1558,6 +1561,27 @@ scenario('B13 search spans all groups (board 3.0)', 'board47.uci', async (wg, ta
 	wg.setFilter('');
 	refilter47(wg);
 	assertEq(tag + ' cleared search -> group again', findPane(wg.state.boardWrap).attrs['data-group'], 'home');
+});
+
+scenario('B14 moves render at once, no keepalive wait', 'board47.uci', async (wg, tag) => {
+	const origApply = UCI.apply;
+	cannedBoard47();
+	const r = await renderBoard47(wg);
+	UCI.apply = function() { UCI.commit(); return Promise.resolve(); };
+	RPC.execLog = [];
+	await wg.applyMove('aa:bb:cc:dd:ee:99', 'work');
+	const i = RPC.execLog.indexOf('/usr/bin/wanguard apply');
+	ok(tag + ' single move runs wanguard apply', i !== -1, RPC.execLog.join(' | '));
+	ok(tag + ' before the state reload', i !== -1 && RPC.execLog.indexOf('/usr/bin/wanguard list', i) > i, RPC.execLog.join(' | '));
+	twoInHome47();
+	RPC.execLog = [];
+	await wg.moveMany([ 'aa:bb:cc:dd:ee:01', 'aa:bb:cc:dd:ee:02' ], 'media');
+	assertEq(tag + ' batch = one wanguard apply', RPC.execLog.filter(function(x) { return x === '/usr/bin/wanguard apply'; }).length, 1);
+	UCI.apply = function() { return Promise.reject(new Error('down')); };
+	RPC.execLog = [];
+	await wg.applyMove('aa:bb:cc:dd:ee:01', 'home');
+	ok(tag + ' failed uci apply -> no render', RPC.execLog.indexOf('/usr/bin/wanguard apply') === -1, RPC.execLog.join(' | '));
+	UCI.apply = origApply;
 });
 
 /* #74: the DRIFT banner (built by buildBoard) used to be stale until a
