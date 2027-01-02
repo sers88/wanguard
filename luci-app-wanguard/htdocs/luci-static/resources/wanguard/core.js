@@ -1242,6 +1242,8 @@ function moveMany(macs, target) {
 		return uci.save().then(function() {
 			return uci.apply(5);
 		}).then(function() {
+			return applyNow();
+		}).then(function() {
 			state.busy = false;
 			state.boardSel = {};
 			return reloadState();
@@ -1649,6 +1651,16 @@ function stageSegment(mac, seg, ip) {
 	return 'segment';
 }
 
+/* render the committed move NOW instead of waiting for the keepalive
+ * tick (up to 10 s): `wanguard apply` is an idempotent diff and safe
+ * next to the loop; segapply follows for a removed segment member.
+ * Failures are swallowed - the keepalive still converges. */
+function applyNow() {
+	return callWanguard('/usr/bin/wanguard', [ 'apply' ]).catch(function() {}).then(function() {
+		return callWanguard('/usr/bin/wanguard', [ 'segapply' ]).catch(function() {});
+	});
+}
+
 function doApply(mac, target) {
 	var label = macLabel(mac);
 	var verb = stageAssign(mac, target);
@@ -1664,6 +1676,8 @@ function doApply(mac, target) {
 	 * ~1 s later in the background, so no manual confirm is needed */
 	return uci.save().then(function() {
 		return uci.apply(5);
+	}).then(function() {
+		return applyNow();
 	}).then(function() {
 		state.busy = false;
 		return reloadState();
@@ -3010,6 +3024,8 @@ function bulkMove(target) {
 		state.busy = true;
 		return uci.save().then(function() {
 			return uci.apply(5);
+		}).then(function() {
+			return applyNow();
 		}).then(function() {
 			state.busy = false;
 			state.devTable.selected = {};
@@ -4613,6 +4629,7 @@ return L.Class.extend({
 	buildBoard: buildBoard,
 	selectGroup: selectGroup,
 	moveMany: moveMany,
+	applyNow: applyNow,
 	toggleBoardSel: toggleBoardSel,
 	dragPayload: dragPayload,
 	rebuildBoard: rebuildBoard,
