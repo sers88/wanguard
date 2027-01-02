@@ -386,7 +386,6 @@ var BOARD_CSS = [
 	"/* #53: board look follows the prototype (designe/generated-image (1).png):",
 	" * soft gray columns, white raised cards, rounded controls, blue accent.",
 	" * Colors are theme-aware: the bootstrap dark mode flips the surfaces. */",
-	".wg-board { display:flex; gap:14px; align-items:flex-start; overflow-x:auto; padding:2px 2px 10px; }",
 	".wg-col { flex:1 0 14.5em; min-width:14.5em; max-width:22em; background:#f3f4f6;",
 	"\tborder:1px solid #e5e7eb; border-radius:10px; display:flex; flex-direction:column; }",
 	".wg-col-h { padding:12px 14px 8px; }",
@@ -416,6 +415,40 @@ var BOARD_CSS = [
 	".wg-card .wg-type svg { width:1.55em; height:1.55em; }",
 	".wg-col.wg-drop { outline:2px dashed #2563eb; outline-offset:-3px; background:rgba(37,99,235,.08); }",
 	".wg-menu button { display:block; width:100%; margin:.25em 0; }",
+	"/* board 3.0: group sidebar + device pane */",
+	".wg-board { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; overflow:visible; }",
+	".wg-side { flex:0 0 17em; background:#f3f4f6; border:1px solid #e5e7eb; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; }",
+	".wg-side-h { font-size:.75em; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#6b7280; padding:4px 6px; }",
+	".wg-gitem { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; border:1px solid transparent; cursor:pointer; }",
+	".wg-gitem:hover { background:rgba(37,99,235,.06); }",
+	".wg-gitem.wg-active { background:#fff; border-color:#2563eb; }",
+	".wg-gitem.wg-drop { outline:2px dashed #2563eb; outline-offset:-2px; background:rgba(37,99,235,.10); }",
+	".wg-gitem-h { flex:1; min-width:0; }",
+	".wg-gitem .wg-col-title { font-size:1em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }",
+	".wg-gitem .wg-col-sub { display:none; }",
+	".wg-gitem .wg-col-chip { margin-top:.1em; padding-left:1.1em; font-size:.78em; color:#6b7280; }",
+	".wg-gcount { font-size:.8em; background:#e5e7eb; border-radius:10px; padding:1px 8px; color:#374151; }",
+	".wg-side .wg-newgroup { margin-top:6px; }",
+	".wg-side .wg-newgroup-btn { width:100%; border:1px dashed #cbd5e1; border-radius:8px; background:transparent; padding:8px; color:#2563eb; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:.4em; }",
+	".wg-pane { flex:1 1 30em; min-width:0; border:1px solid #e5e7eb; border-radius:10px; padding:12px 14px; }",
+	".wg-pane-h { display:flex; align-items:center; flex-wrap:wrap; gap:.6em; margin-bottom:10px; }",
+	".wg-pane-title { font-weight:600; font-size:1.15em; display:flex; align-items:center; gap:.45em; }",
+	".wg-pane-chip { font-size:.8em; background:#eef2ff; color:#3730a3; border-radius:8px; padding:1px 8px; }",
+	".wg-pane-meta { font-size:.85em; color:#6b7280; }",
+	".wg-pane-tools { margin-left:auto; display:flex; gap:.4em; flex-wrap:wrap; }",
+	".wg-selbar { display:flex; align-items:center; gap:.7em; flex-wrap:wrap; background:#1e3a8a; color:#fff; border-radius:8px; padding:6px 12px; margin-bottom:10px; }",
+	".wg-selbar .btn { color:#1f2937; }",
+	".wg-selbar .wg-selbar-clear { background:transparent; color:#fff; border-color:rgba(255,255,255,.5); }",
+	".wg-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(13.5em, 1fr)); gap:8px; padding:0; }",
+	".wg-card { position:relative; }",
+	".wg-card-check { position:absolute; top:8px; right:30px; margin:0; }",
+	".wg-card.wg-picked { outline:2px solid #2563eb; outline-offset:-1px; background:rgba(37,99,235,.05); }",
+	".wg-card-group { font-size:.78em; color:#6b7280; }",
+	".wg-empty { color:#6b7280; padding:1.5em; text-align:center; grid-column:1/-1; }",
+	":root[data-darkmode=\"true\"] .wg-side { background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.10); }",
+	":root[data-darkmode=\"true\"] .wg-gitem.wg-active { background:rgba(255,255,255,.06); }",
+	":root[data-darkmode=\"true\"] .wg-pane { border-color:rgba(255,255,255,.10); }",
+	":root[data-darkmode=\"true\"] .wg-gcount { background:rgba(255,255,255,.12); color:inherit; }",
 	"/* #47: toolbar (search, Online-only switch, Board|List, + Add) */",
 	".wg-toolbar { display:flex; flex-wrap:wrap; gap:.9em; align-items:center; margin:1.1em 0 1.2em; }",
 	".wg-searchbox { flex:1 1 16em; min-width:10em; position:relative; display:flex; align-items:center; }",
@@ -462,6 +495,13 @@ var BOARD_CSS = [
 	"\tdisplay:flex; flex-direction:column; align-items:center; gap:.5em; padding:1em; }",
 	".wg-newgroup-btn svg { width:1.6em; height:1.6em; }",
 	".wg-newgroup-btn:hover { text-decoration:underline; }",
+	"/* board 3.0 overrides of the #47 column-era rules */",
+	".wg-side .wg-newgroup { flex:none; min-width:0; max-width:none; min-height:0; border:0; background:none; padding:0; margin-top:6px; display:block; }",
+	".wg-side .wg-newgroup-btn { width:100%; flex-direction:row; border:1px dashed #cbd5e1; border-radius:8px; padding:8px; }",
+	".wg-side .wg-newgroup-btn svg { width:1.15em; height:1.15em; }",
+	".wg-pane-tools .wg-add-devices { border:1px solid #d1d5db; background:#fff; color:#2563eb; }",
+	".wg-card .wg-card-check { position:absolute; bottom:10px; right:12px; left:auto; top:auto; margin:0; width:auto; height:auto; }",
+	".wg-grid .wg-card .wg-card-row { padding-right:4px; }",
 	"/* #47: header + footer (#53: shield mark, stacked title, prototype spacing) */",
 	".wg-header { display:flex; align-items:center; gap:.9em 1.6em; flex-wrap:wrap; margin:.2em 0 .2em; }",
 	".wg-brand { display:flex; align-items:center; gap:.75em; }",
@@ -918,13 +958,35 @@ function buildCard(it, inGroup) {
 			ev.preventDefault();
 			return;
 		}
-		ev.dataTransfer.setData('text/plain', it.mac);
+		ev.dataTransfer.setData('text/plain', dragPayload(it.mac));
 		ev.dataTransfer.effectAllowed = 'move';
 	});
 	el.addEventListener('dragend', function() {
 		clearDropHl();
 	});
-	el.addEventListener('click', function() {
+	var sel = !!(state.boardSel && state.boardSel[it.mac]);
+	if (sel)
+		el.classList.add('wg-picked');
+	var cb = E('input', {
+		'type': 'checkbox',
+		'class': 'wg-card-check',
+		'title': _('Select for a bulk move'),
+		'aria-label': _('Select %s').format(it.name || it.ip || it.mac)
+	});
+	cb.checked = sel;
+	cb.addEventListener('click', function(ev) {
+		if (ev && ev.stopPropagation)
+			ev.stopPropagation();
+	});
+	cb.addEventListener('change', function(ev) {
+		toggleBoardSel(it.mac, !!ev.target.checked);
+	});
+	el.appendChild(cb);
+	el.addEventListener('click', function(ev) {
+		if (ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)) {
+			toggleBoardSel(it.mac);
+			return;
+		}
 		if (!state.busy)
 			showCardMenu(it.mac, inGroup);
 	});
@@ -1066,8 +1128,196 @@ function leaseFocus(group) {
 		setTimeout(function() { panel.classList.remove('wg-lease-flash'); }, 1600);
 }
 
+/* Board 3.0: group sidebar + one device pane. The sidebar lists
+ * every group (dot, title, route chip, counter) plus Unassigned; a
+ * click opens that group in the pane, a drop moves the dragged
+ * device(s) there. The pane shows only the active group's devices
+ * (or, while the toolbar search is non-empty, the matches of ALL
+ * groups). Cards carry a checkbox: the selection drags as one
+ * payload and moves through the "Move to" bar with ONE save+apply.
+ * Moved devices leave the pane, the pane stays on the group. */
+
+function activeGroupKey() {
+	var keys = boardGroups().map(function(g) { return g.name; });
+	keys.push('');
+	var k = state.activeGroup;
+	if (k == null) {
+		try { k = localStorage.getItem('wanguard-active-group'); } catch (e) { k = null; }
+	}
+	if (k == null || keys.indexOf(k) === -1)
+		k = keys[0];
+	state.activeGroup = k;
+	return k;
+}
+
+function selectGroup(key) {
+	state.activeGroup = key || '';
+	state.boardSel = {};
+	try { localStorage.setItem('wanguard-active-group', state.activeGroup); } catch (e) {}
+	rebuildBoard();
+}
+
+function boardSelMacs() {
+	return Object.keys(state.boardSel || {});
+}
+
+function toggleBoardSel(mac, on) {
+	if (!state.boardSel)
+		state.boardSel = {};
+	if (on == null)
+		on = !state.boardSel[mac];
+	if (on)
+		state.boardSel[mac] = 1;
+	else
+		delete state.boardSel[mac];
+	rebuildBoard();
+}
+
+/* items of one group ('' = Unassigned), sorted online-first then name */
+function groupItems(key) {
+	var sorter = function(a, b) {
+		return (a.online == b.online)
+			? (a.name || a.mac).localeCompare(b.name || b.mac)
+			: (a.online ? -1 : 1);
+	};
+	if (!key) {
+		var known = knownMacMap();
+		return (state.inventory || []).filter(function(d) { return !known[d.mac]; })
+			.map(function(d) {
+				return { mac: d.mac, name: d.name || '', ip: d.ip || '', online: !!d.online,
+					type: d.type || '', segment: '', group: '' };
+			}).sort(sorter);
+	}
+	return (uci.sections('wanguard', 'member') || [])
+		.filter(function(mm) { return (mm.group || '') == key; })
+		.map(function(mm) {
+			var mac = normalizeMac(mm.mac) || mm.mac;
+			var d = inventoryOf(mac) || {};
+			return {
+				mac: mac,
+				name: mm.name || d.name || '',
+				ip: d.ip || '',
+				online: !!d.online,
+				type: d.type || '',
+				segment: mm.segment || '', /* #121 */
+				group: key
+			};
+		}).sort(sorter);
+}
+
+function visibleItems(items) {
+	if (hideOfflineMode())
+		items = items.filter(function(it) { return it.online; });
+	return items.filter(function(it) { return deviceMatches(it); });
+}
+
+/* move several devices at once: one save+apply, then reload; the pane
+ * stays on its group so the moved cards simply leave it. A single mac
+ * keeps the classic applyMove path (incl. its unregister confirm). */
+function moveMany(macs, target) {
+	if (state.busy)
+		return;
+	macs = (macs || []).map(function(m) { return normalizeMac(m) || m; }).filter(function(m) { return !!m; });
+	if (macs.length == 1) {
+		state.boardSel = {};
+		return applyMove(macs[0], target);
+	}
+	if (state.statusOk === false) {
+		ui.addNotification(null, E('p', {}, _('State is DRIFT — moves are disabled until the router re-syncs.')), 'error');
+		return;
+	}
+	macs = macs.filter(function(mac) {
+		var mm = findMember(mac);
+		return (mm ? (mm.group || '') : '') != target;
+	});
+	if (!macs.length) {
+		state.boardSel = {};
+		rebuildBoard();
+		return;
+	}
+
+	var go = function() {
+		macs.forEach(function(mac) { stageAssign(mac, target); });
+		state.busy = true;
+		return uci.save().then(function() {
+			return uci.apply(5);
+		}).then(function() {
+			state.busy = false;
+			state.boardSel = {};
+			return reloadState();
+		}).catch(function(e) {
+			state.busy = false;
+			ui.addNotification(null, E('p', {}, _('Moving %d devices failed — the change is rolled back (%s).').format(macs.length, (e && e.message) || 'error')), 'error');
+			return reloadState();
+		}).then(function() {
+			return ui.changes.init();
+		});
+	};
+
+	if (!target) {
+		ui.showModal(_('Unassign devices'), E('div', { 'style': 'max-width:32em' }, [
+			E('p', {}, _('Unassign %d device(s)? They fall back to the main routing table.').format(macs.length)),
+			E('div', { 'style': 'display:flex; gap:.5em; justify-content:flex-end; margin-top:1em' }, [
+				E('button', {
+					'class': 'btn cbi-button',
+					'click': ui.createHandlerFn(null, function() { ui.hideModal(); })
+				}, [ _('Cancel') ]),
+				E('button', {
+					'class': 'btn cbi-button cbi-button-negative important',
+					'click': ui.createHandlerFn(null, function() { ui.hideModal(); return go(); })
+				}, [ _('Unassign') ])
+			])
+		]));
+		return;
+	}
+	return go();
+}
+
+/* "Move to" for the current selection: one button per group */
+function showSelMenu() {
+	var macs = boardSelMacs();
+	if (!macs.length)
+		return;
+	var menu = E('div', { 'class': 'wg-menu' });
+	boardGroups().forEach(function(g) {
+		menu.appendChild(E('button', {
+			'class': 'btn cbi-button',
+			'click': ui.createHandlerFn(null, function() {
+				ui.hideModal();
+				return moveMany(macs, g.name);
+			})
+		}, [ _('Move to %s').format(g.title || g.label) ]));
+	});
+	menu.appendChild(E('button', {
+		'class': 'btn cbi-button cbi-button-negative',
+		'click': ui.createHandlerFn(null, function() {
+			ui.hideModal();
+			return moveMany(macs, '');
+		})
+	}, [ _('Unassign') ]));
+	menu.appendChild(E('div', { 'class': 'button-row', 'style': 'margin-top:.75em; text-align:right' }, [
+		E('button', {
+			'class': 'btn cbi-button',
+			'click': ui.createHandlerFn(null, function() { ui.hideModal(); })
+		}, [ _('Close') ])
+	]));
+	ui.showModal(_('Move %d selected device(s)').format(macs.length), menu);
+}
+
+/* drag payload: the whole selection when the dragged card is part of
+ * it, else just that card; comma-joined in text/plain */
+function dragPayload(mac) {
+	var sel = boardSelMacs();
+	return (sel.indexOf(mac) !== -1) ? sel.join(',') : mac;
+}
+
+function payloadMacs(s) {
+	return String(s || '').split(',').map(function(m) {
+		return normalizeMac(m);
+	}).filter(function(m) { return !!m; });
+}
+
 function buildBoard() {
-	var board = E('div', { 'class': 'wg-board' });
 	var root = E('div', {});
 
 	if (state.statusOk === false)
@@ -1076,107 +1326,82 @@ function buildBoard() {
 			'style': 'margin-bottom:1em'
 		}, [ _('State is DRIFT — the board is read-only until the router re-syncs (keepalive repairs this automatically within ~10 s).') ]));
 
-	var members = (uci.sections('wanguard', 'member') || []);
-	var known = knownMacMap();
+	if (!state.boardSel)
+		state.boardSel = {};
+	var active = activeGroupKey();
+	var searching = !!String(state.filter || '').replace(/^\s+|\s+$/g, '');
 
-	var mkColumn = function(key, title, sub, chip, cards, color, descr) {
-		var headAttrs = { 'class': 'wg-col-h' };
-		if (descr) /* #42: the description is the column tooltip */
+	var side = E('div', { 'class': 'wg-side' }, [
+		E('div', { 'class': 'wg-side-h' }, [ _('Groups') ])
+	]);
+
+	var mkItem = function(key, title, total, vis, chip, color, descr) {
+		var headAttrs = { 'class': 'wg-gitem-h' };
+		if (descr) /* #42: the description is the tooltip */
 			headAttrs['title'] = descr;
-		var titleContent = [];
-		/* #42: palette marker dot; #53: neutral default when unset */
-		titleContent.push(E('span', { 'class': 'wg-dot', 'style': 'background:%s'.format(color || DEFAULT_GROUP_COLOR) }, []));
-		titleContent.push(title);
-		var col = E('div', { 'class': 'wg-col', 'data-group': key }, [
+		var item = E('div', {
+			'class': 'wg-gitem' + (key === active && !searching ? ' wg-active' : ''),
+			'data-group': key,
+			'role': 'button',
+			'tabindex': '0'
+		}, [
 			E('div', headAttrs, [
-				E('div', { 'class': 'wg-col-title' }, titleContent),
-				E('div', { 'class': 'wg-col-sub' }, [ sub ]),
-				chip ? E('div', { 'class': 'wg-col-chip', 'title': chip.title || '' },
-					[ chip.text ]) : E([])
+				E('div', { 'class': 'wg-col-title' }, [
+					E('span', { 'class': 'wg-dot', 'style': 'background:%s'.format(color || DEFAULT_GROUP_COLOR) }, []),
+					title
+				]),
+				E('div', { 'class': 'wg-col-sub' }, [
+					'%s %s'.format(colCount(vis, total), total == 1 ? _('device') : _('devices'))
+				]),
+				chip ? E('div', { 'class': 'wg-col-chip', 'title': chip.title || '' }, [ chip.text ]) : E([])
 			]),
-			E('div', { 'class': 'wg-cards' }, cards),
-			E('div', { 'class': 'wg-col-add' }, [
-				E('button', {
-					'class': 'wg-add-devices',
-					'title': _('Pick a DHCP lease for this group'),
-					'click': function() { leaseFocus(key || ''); }
-				}, [ '+ ' + _('Add devices') ])
-			])
+			E('span', { 'class': 'wg-gcount' }, [ String(vis) ])
 		]);
-
-		col.addEventListener('dragover', function(ev) {
+		item.addEventListener('click', function() { selectGroup(key); });
+		item.addEventListener('keydown', function(ev) {
+			if (ev.key == 'Enter' || ev.key == ' ') {
+				if (ev.preventDefault) ev.preventDefault();
+				selectGroup(key);
+			}
+		});
+		item.addEventListener('dragover', function(ev) {
 			if (!dndEnabled())
 				return;
 			ev.preventDefault();
 			ev.dataTransfer.dropEffect = 'move';
-			col.classList.add('wg-drop');
+			item.classList.add('wg-drop');
 		});
-		col.addEventListener('dragleave', function(ev) {
-			if (ev.target === col)
-				col.classList.remove('wg-drop');
+		item.addEventListener('dragleave', function(ev) {
+			if (ev.target === item)
+				item.classList.remove('wg-drop');
 		});
-		col.addEventListener('drop', function(ev) {
+		item.addEventListener('drop', function(ev) {
 			ev.preventDefault();
-			col.classList.remove('wg-drop');
-			var mac = normalizeMac(ev.dataTransfer.getData('text/plain'));
-			if (mac)
-				applyMove(mac, key);
+			item.classList.remove('wg-drop');
+			var macs = payloadMacs(ev.dataTransfer.getData('text/plain'));
+			if (macs.length)
+				return moveMany(macs, key);
 		});
-		return col;
+		return item;
 	};
 
-	var visible = function(items) {
-		if (hideOfflineMode())
-			items = items.filter(function(it) { return it.online; });
-		return items.filter(function(it) { return deviceMatches(it); });
-	};
-
-	boardGroups().forEach(function(g) {
-		var items = members
-			.filter(function(mm) { return (mm.group || '') == g.name; })
-			.map(function(mm) {
-				var mac = normalizeMac(mm.mac) || mm.mac;
-				var d = inventoryOf(mac) || {};
-				return {
-					mac: mac,
-					name: mm.name || d.name || '',
-					ip: d.ip || '',
-					online: !!d.online,
-					type: d.type || '',
-					segment: mm.segment || '' /* #121 */
-				};
-			})
-			.sort(function(a, b) {
-				return (a.online == b.online)
-					? (a.name || a.mac).localeCompare(b.name || b.mac)
-					: (a.online ? -1 : 1);
-			});
-
-		var total = items.length;
-		var vis = visible(items);
-		board.appendChild(mkColumn(g.name, g.title,
-			'%s %s'.format(colCount(vis.length, total), total == 1 ? _('device') : _('devices')),
-			routeChip(g), vis.map(function(it) { return buildCard(it, true); }),
-			g.color, g.descr));
+	var groups = boardGroups();
+	var paneGroup = null;
+	groups.forEach(function(g) {
+		var items = groupItems(g.name);
+		var vis = visibleItems(items);
+		side.appendChild(mkItem(g.name, g.title, items.length, vis.length, routeChip(g), g.color, g.descr));
+		if (g.name === active)
+			paneGroup = { key: g.name, title: g.title, chip: routeChip(g), color: g.color, items: items, vis: vis };
 	});
-
-	/* Unassigned: seen devices that are not members of any group (#47 rename) */
-	var uitems = (state.inventory || [])
-		.filter(function(d) { return !known[d.mac]; })
-		.sort(function(a, b) {
-			return (a.online == b.online)
-				? (a.name || a.mac).localeCompare(b.name || b.mac)
-				: (a.online ? -1 : 1);
-		});
-	var utotal = uitems.length;
-	uitems = visible(uitems);
-
-	board.appendChild(mkColumn('', _('Unassigned'),
-		'%s %s'.format(colCount(uitems.length, utotal), utotal == 1 ? _('device') : _('devices')),
-		null, uitems.map(function(d) { return buildCard(d, false); }), '', ''));
+	var uall = groupItems('');
+	var uvis = visibleItems(uall);
+	side.appendChild(mkItem('', _('Unassigned'), uall.length, uvis.length, null, '', ''));
+	if (active === '')
+		paneGroup = { key: '', title: _('Unassigned'), chip: { text: _('main routing table') }, color: '', items: uall, vis: uvis };
 
 	/* New group tile (#47): dashed shortcut to Groups & Routes */
-	board.appendChild(E('div', { 'class': 'wg-col wg-newgroup' }, [
+	side.appendChild(E('div', { 'class': 'wg-newgroup' }, [
 		E('button', {
 			'class': 'wg-newgroup-btn',
 			'title': _('Create and decorate groups on the Groups & Routes page'),
@@ -1188,7 +1413,97 @@ function buildBoard() {
 		}, [ uiIcon('plusCircle'), _('New group') ])
 	]));
 
-	root.appendChild(board);
+	/* pane content: the active group, or search matches over all groups */
+	var cards, head;
+	var gtitle = {};
+	groups.forEach(function(g) { gtitle[g.name] = g.title; });
+	if (searching) {
+		var all = [];
+		groups.forEach(function(g) { all = all.concat(groupItems(g.name)); });
+		all = visibleItems(all.concat(uall));
+		cards = all;
+		head = E('div', { 'class': 'wg-pane-h' }, [
+			E('div', { 'class': 'wg-pane-title' }, [ _('Search results') ]),
+			E('span', { 'class': 'wg-pane-meta' }, [ _('%d device(s) in all groups').format(all.length) ])
+		]);
+	} else {
+		cards = paneGroup.vis;
+		var online = paneGroup.items.filter(function(it) { return it.online; }).length;
+		var selAll = E('button', {
+			'class': 'btn cbi-button wg-tbtn',
+			'click': function() {
+				var allSel = cards.length && cards.every(function(it) { return state.boardSel[it.mac]; });
+				state.boardSel = {};
+				if (!allSel)
+					cards.forEach(function(it) { state.boardSel[it.mac] = 1; });
+				rebuildBoard();
+			}
+		}, [ _('Select all') ]);
+		var tools = [ selAll,
+			E('button', {
+				'class': 'btn cbi-button wg-tbtn wg-add-devices',
+				'title': _('Pick a DHCP lease for this group'),
+				'click': function() { leaseFocus(paneGroup.key || ''); }
+			}, [ '+ ' + _('Add devices') ]) ];
+		if (paneGroup.key)
+			tools.push(E('button', {
+				'class': 'btn cbi-button wg-tbtn',
+				'click': function() {
+					var u = (typeof L != 'undefined' && L.url) ? L.url('admin/network/wanguard/groups') : '';
+					if (u && typeof location != 'undefined')
+						location.href = u;
+				}
+			}, [ _('Group settings') ]));
+		head = E('div', { 'class': 'wg-pane-h' }, [
+			E('div', { 'class': 'wg-pane-title' }, [
+				E('span', { 'class': 'wg-dot', 'style': 'background:%s'.format(paneGroup.color || DEFAULT_GROUP_COLOR) }, []),
+				paneGroup.title
+			]),
+			paneGroup.chip ? E('span', { 'class': 'wg-pane-chip', 'title': paneGroup.chip.title || '' }, [ paneGroup.chip.text ]) : E([]),
+			E('span', { 'class': 'wg-pane-meta' }, [
+				'%d %s · %d %s'.format(paneGroup.items.length,
+					paneGroup.items.length == 1 ? _('device') : _('devices'), online, _('online'))
+			]),
+			E('div', { 'class': 'wg-pane-tools' }, tools)
+		]);
+	}
+
+	/* drop stale selections (moved away / filtered out) */
+	var shown = {};
+	cards.forEach(function(it) { shown[it.mac] = 1; });
+	Object.keys(state.boardSel).forEach(function(m) {
+		if (!shown[m])
+			delete state.boardSel[m];
+	});
+	var nsel = boardSelMacs().length;
+
+	var pane = E('div', { 'class': 'wg-pane', 'data-group': searching ? '*' : paneGroup.key }, [ head ]);
+	if (nsel)
+		pane.appendChild(E('div', { 'class': 'wg-selbar' }, [
+			E('b', {}, [ '%d %s'.format(nsel, _('selected')) ]),
+			E('span', {}, [ _('drag to a group on the left, or') ]),
+			E('button', {
+				'class': 'btn cbi-button wg-selbar-move',
+				'click': function() { if (!state.busy) showSelMenu(); }
+			}, [ _('Move to') + ' \u25be' ]),
+			E('button', {
+				'class': 'btn cbi-button wg-selbar-clear',
+				'click': function() { state.boardSel = {}; rebuildBoard(); }
+			}, [ _('Clear') ])
+		]));
+
+	pane.appendChild(E('div', { 'class': 'wg-cards wg-grid' },
+		cards.length ? cards.map(function(it) {
+			var c = buildCard(it, !!it.group);
+			if (searching && it.group !== undefined)
+				c.children[0].children[1].appendChild(E('div', { 'class': 'wg-card-group' },
+					[ it.group ? (gtitle[it.group] || it.group) : _('Unassigned') ]));
+			return c;
+		}) : [ E('div', { 'class': 'wg-empty' }, [
+			searching ? _('No devices match the search.') : _('No devices in this group yet.')
+		]) ]));
+
+	root.appendChild(E('div', { 'class': 'wg-board' }, [ side, pane ]));
 	return root;
 }
 
@@ -4296,6 +4611,10 @@ return L.Class.extend({
 	leaseFocus: leaseFocus,
 	hideOfflineMode: hideOfflineMode,
 	buildBoard: buildBoard,
+	selectGroup: selectGroup,
+	moveMany: moveMany,
+	toggleBoardSel: toggleBoardSel,
+	dragPayload: dragPayload,
 	rebuildBoard: rebuildBoard,
 	markBusy: markBusy,
 	applyMove: applyMove,
