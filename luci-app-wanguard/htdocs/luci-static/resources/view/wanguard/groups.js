@@ -51,6 +51,12 @@ return view.extend({
 
 	/* Save & Apply: commit UCI via the stock flow, then reconcile with
 	 * `wanguard apply` */
+	/* #170: no stock Save & Apply footer - the board footer's pending pill is
+	 * the Save & Apply (it calls handleSaveApply below, as lease-add does) */
+	addFooter: function() {
+		return E([]);
+	},
+
 	handleSaveApply: function(ev, mode) {
 		return wg.handleSaveApply(this, ev, mode);
 	}

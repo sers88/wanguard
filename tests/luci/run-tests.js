@@ -1383,6 +1383,30 @@ scenario('B7 pending pill honesty through apply (#47)', 'board47.uci', async (wg
 	ok(tag + ' left the unassigned column', !inCol('', 'aa:bb:cc:dd:ee:99'));
 });
 
+scenario('B16 pending pill reads the real async uci.changes (#170)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	const r = await renderBoard47(wg);
+	const pill = function() { return flat(wg.state.footerNode.children[1]); };
+	const pillNode = function() { return wg.state.footerNode.children[1]; };
+	/* real LuCI: uci.changes() = rpc Promise of { conf: [ ... ] } */
+	const flush = function() { return new Promise(function(res) { setImmediate(res); }); };
+	const sync = UCI.changes;
+	try {
+	let served = [ [ 'set', 'globals', 'x', '1' ] ];
+	UCI.changes = function() { return Promise.resolve({ wanguard: served }); };
+	wg.updateBoardFooter();
+	await flush(); await flush();
+	ok(tag + ' server-side delta counted', pill().indexOf('1 pending') !== -1, pill());
+	ok(tag + ' pending pill is the clickable Save & Apply', (pillNode().attrs['class'] || '').indexOf('wg-pill-action') !== -1);
+	let saved = 0;
+	wg.state.saveHost = { handleSaveApply: function() { saved++; served = []; return Promise.resolve(); } };
+	wg.updateBoardFooter();
+	pillNode().listeners['click'][0]();
+	await flush(); await flush(); await flush();
+	ok(tag + ' pill click runs Save & Apply', saved === 1, saved);
+	ok(tag + ' pill clean after apply', pill().indexOf('No pending changes') !== -1, pill());
+	} finally { UCI.changes = sync; wg.state.serverPending = 0; }
+});
 scenario('B8 column add -> lease preselect (#47)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	RPC.canned['read:'] = '1699900000 aa:bb:cc:dd:ee:77 192.168.200.77 new-guest 01:22:33:44:55:66';
@@ -1416,6 +1440,10 @@ scenario('B9 Devices link / +Add / New group navigation (#20/#47/#48)', 'board47
 	const r = await renderBoard47(wg);
 	ok(tag + ' view toggle removed', r.ov._btnBoard === undefined && r.ov._btnList === undefined);
 	ok(tag + ' single Devices link present', !!r.ov._btnDevices);
+	/* #170: the stock Save & Apply footer is gone, the save path stays */
+	const foot = r.ov.addFooter();
+	ok(tag + ' #170 no stock footer', !foot || !(foot.children || []).length);
+	ok(tag + ' #170 handleSaveApply kept (pill + lease-add)', typeof r.ov.handleSaveApply === 'function');
 	r.ov._btnDevices.listeners['click'][0]();
 	assertEq(tag + ' Devices -> devices page', global.location.href, '/admin/network/wanguard/devices');
 	r.ov.showAddMenu();
