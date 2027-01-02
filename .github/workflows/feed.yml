@@ -7,6 +7,10 @@ name: apk feed
 on:
   push:
     tags: ['v*']
+  # #167: the same matrix gates every PR to main, so a red check surfaces
+  # before the merge, not in the tag run (publish stays tag-only)
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -60,9 +64,21 @@ jobs:
           name: packages
           path: out/*.apk
 
+  # #167: the LuCI view suite gates publication (and runs on every PR)
+  view-test:
+    name: LuCI view tests (node harness)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run tests/luci/run-tests.js
+        run: node tests/luci/run-tests.js
+
   feed:
     name: Sign index, publish feed branch
-    needs: build
+    needs: [build, view-test]
     # tag-only: a branch dispatch must not republish the release feed — the
     # feed branch must keep matching the released main (same lesson as the
     # wanguard-antidpi repo's #63: a stray dispatch once shipped 0.0.0-rN to
