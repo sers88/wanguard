@@ -514,6 +514,7 @@ var BOARD_CSS = [
 	".wg-pill .wg-dot { margin-right:.2em; }",
 	".wg-pill-ok .wg-dot { background:#22c55e; }",
 	".wg-pill-pending .wg-dot { background:#ea580c; }",
+	".wg-pill-action { cursor:pointer; } .wg-pill-action:hover { filter:brightness(.95); text-decoration:underline; }",
 	".wg-pill-drift .wg-dot { background:#d9534f; }",
 	".wg-lease-flash { outline:2px solid #4a90d9; outline-offset:2px; }",
 	"/* #53: the lease-add panel is a collapsible strip on the board (opened by",
@@ -1096,12 +1097,19 @@ function updateBoardFooter() {
 				label: '%d pending change(s) — Save & Apply'.format(pend) }
 			: { cls: 'wg-pill wg-pill-ok', label: _('No pending changes') });
 	node.innerHTML = '';
+	/* #159: the Groups page table already counts - footer = pill only */
+	if (!state.footerNoCounts)
 	node.appendChild(E('span', { 'class': 'wg-footer-counts' }, [
 		'%d %s · %d %s'.format(state.memberCount, _('devices'),
 			(uci.sections('wanguard', 'group') || []).length, _('groups'))
 	]));
-	node.appendChild(E('span', { 'class': pill.cls,
-		'title': drift ? state.statusText : '' }, [
+	var host = state.saveHost;
+	var clickable = (!drift && pend > 0 && host && host.handleSaveApply);
+	node.appendChild(E('span', { 'class': pill.cls + (clickable ? ' wg-pill-action' : ''),
+		'title': drift ? state.statusText : '',
+		'role': clickable ? 'button' : null,
+		/* #159: the pill IS the Save & Apply (no second button needed) */
+		'click': clickable ? function() { host.handleSaveApply(null, 'apply'); } : null }, [
 		E('span', { 'class': 'wg-dot' }, []), ' ', pill.label
 	]));
 }
@@ -1457,7 +1465,8 @@ function buildBoard() {
 			tools.push(E('button', {
 				'class': 'btn cbi-button wg-tbtn',
 				'click': function() {
-					var u = (typeof L != 'undefined' && L.url) ? L.url('admin/network/wanguard/groups') : '';
+					/* #159: straight to this group's editor, not the list */
+					var u = (typeof L != 'undefined' && L.url) ? L.url('admin/network/wanguard/groups') + '#edit=' + encodeURIComponent(paneGroup.key) : '';
 					if (u && typeof location != 'undefined')
 						location.href = u;
 				}
@@ -4032,11 +4041,10 @@ function rebuildDiagHealth() {
 				(st == 'running') ? 'ok' : (st == 'stopped' ? 'error' : 'muted'),
 				st.charAt(0).toUpperCase() + st.slice(1));
 		};
+		/* #159: Mihomo + Configuration are the status cards above -
+		 * Service health keeps what no card shows (the daemon, the
+		 * package, the invalid-config warnings) */
 		panel.appendChild(svcRow('wanguard', _('Wanguard')));
-		panel.appendChild(svcRow('mihomo', _('Mihomo')));
-		panel.appendChild(diagHealthRow(_('Configuration'),
-			(mh.config == 'valid') ? 'ok' : (mh.config == 'invalid' ? 'error' : 'muted'),
-			mh.config ? (mh.config.charAt(0).toUpperCase() + mh.config.slice(1)) : _('unknown')));
 		if (mh.config == 'invalid')
 			(mh.warnings || []).forEach(function(w) {
 				panel.appendChild(E('div', { 'class': 'wg-diag-hint' }, [ '⚠ ' + w ]));

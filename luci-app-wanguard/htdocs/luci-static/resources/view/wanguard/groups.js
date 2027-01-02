@@ -30,7 +30,13 @@ return view.extend({
 		/* the panel's Save & Apply host (uci.apply + `wanguard apply`) */
 		wg.state.saveHost = this;
 
+		wg.state.footerNoCounts = true;   /* #159 */
 		var page = wg.buildGroupsPage();
+
+		/* #159: Overview "Group settings" deep link: groups#edit=<name> */
+		var m = (typeof location != 'undefined' && location.hash || '').match(/^#edit=(.+)$/);
+		if (m && wg.state.statusOk !== false)
+			window.setTimeout(function() { wg.openGroupPanel(decodeURIComponent(m[1])); }, 0);
 
 		poll.add(function() {
 			return wg.refreshStatus(self._statusNode);
