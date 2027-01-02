@@ -1873,8 +1873,8 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	await gv.load();
 	const root = await gv.render();
 	const txt = flat(root);
-	ok(tag + ' tabs present', txt.indexOf('Groups') !== -1 && txt.indexOf('Routes') !== -1);
-	assertEq(tag + ' active tab', (findByWg(root, 'tab-groups').attrs.class || ''), 'wg-tab wg-tab-active');
+	ok(tag + ' one page: no inner tabs (#171)', !findByWg(root, 'tab-groups') && !findByWg(root, 'tab-routes'));
+	ok(tag + ' no detail panel until a click', !findByWg(root, 'route-detail') && txt.indexOf('Routes') !== -1);
 	assertEq(tag + ' row order (direct sorted, proxy last)',
 		findRows(root).map((r) => r.attrs['data-group']).join(','), 'home,lbx,work,media');
 
@@ -1908,17 +1908,30 @@ scenario('G7 groups page render (#49)', 'board47.uci', async (wg, tag) => {
 	wg.setGroupFilter('');
 	wg.rebuildGroupsPage();
 
-	/* tab switch persists + routes tab shows the detail lines */
-	findByWg(wg.state.groupsRoot, 'tab-routes').listeners['click'][0]();
-	assertEq(tag + ' tab persisted', localStorageStub.getItem('wanguard-gr-tab'), 'routes');
-	const rt = findRouteCard(wg.state.groupsRoot, 'wan1-dev');
+	/* #171: click on a compact card opens its detail panel under the strip */
+	const c0 = findRouteCard(wg.state.groupsRoot, 'wan1-dev');
+	assertEq(tag + ' compact card is a button', c0.attrs.role, 'button');
+	ok(tag + ' compact card has no detail lines', flat(c0).indexOf('Probe targets reachable') === -1, flat(c0));
+	c0.listeners['click'][0]();
+	assertEq(tag + ' route open', wg.state.routeOpen, 'wan1-dev');
+	const det = findByWg(wg.state.groupsRoot, 'route-detail');
+	ok(tag + ' detail panel shown', !!det);
+	ok(tag + ' active card highlight', (findRouteCard(wg.state.groupsRoot, 'wan1-dev').attrs.class || '').indexOf('wg-rcard-active') !== -1);
+	wg.rebuildGroupsPage();
+	ok(tag + ' panel survives rebuild/poll', !!findByWg(wg.state.groupsRoot, 'route-detail'));
+	const rt = findRouteCard(findByWg(wg.state.groupsRoot, 'route-detail'), 'wan1-dev');
 	ok(tag + ' routes tab detail lines', flat(rt).indexOf('Ping: 12 ms') !== -1 && flat(rt).indexOf('Probe targets reachable: 2/2') !== -1 && flat(rt).indexOf('Since: 01.10 12:00:00') !== -1, flat(rt));
 	ok(tag + ' New route button present', !!findByWg(wg.state.groupsRoot, 'route-new'));
 	findByWg(wg.state.groupsRoot, 'route-new').listeners['click'][0]();
 	assertEq(tag + ' New route -> Interfaces (LuCI 25.12 menu, #55)',
 		global.location.href, '/admin/network/network');
 	global.location.href = '';
-	wg.setGrTab('groups');
+	findRouteCard(wg.state.groupsRoot, 'wan1-dev').listeners['click'][0]();
+	ok(tag + ' second click folds the panel', !findByWg(wg.state.groupsRoot, 'route-detail') && wg.state.routeOpen === null);
+	findRouteCard(wg.state.groupsRoot, 'wan1-dev').listeners['keydown'][0]({ key: 'Enter' });
+	ok(tag + ' Enter opens the panel', !!findByWg(wg.state.groupsRoot, 'route-detail'));
+	findByWg(wg.state.groupsRoot, 'route-detail-close').listeners['click'][0]();
+	ok(tag + ' Close folds the panel', !findByWg(wg.state.groupsRoot, 'route-detail'));
 });
 
 /* --- G8: openGroupPanel create flow — live staging, plate, preview --- */

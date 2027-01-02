@@ -561,6 +561,13 @@ var BOARD_CSS = [
 	".wg-rcard-title { font-weight:bold; display:flex; align-items:center; gap:.4em; }",
 	".wg-rcard-sub { font-size:.78em; opacity:.65; margin-top:.15em; }",
 	".wg-rcard-lines { font-size:.78em; opacity:.8; margin-top:.35em; line-height:1.5; }",
+	".wg-rcard-sel { cursor:pointer; transition:border-color .12s, box-shadow .12s; }",
+	".wg-rcard-sel:hover, .wg-rcard-sel:focus { border-color:#2563eb; outline:none; }",
+	".wg-rcard-active { border-color:#2563eb; box-shadow:0 0 0 2px rgba(37,99,235,.18); }",
+	".wg-rdetail { margin-top:.75em; border:1px solid rgba(128,128,128,.3); border-radius:8px; padding:.75em 1em; }",
+	".wg-rdetail-h { display:flex; justify-content:space-between; align-items:center; margin-bottom:.5em; }",
+	".wg-rdetail .wg-rcard { border:0; background:none; padding:0; }",
+	".wg-rdetail .wg-rcard-lines { font-size:.9em; }",
 	"/* #49: New/Edit group panel */",
 	".wg-panel .wg-field { margin:.8em 0; }",
 	".wg-panel .wg-field > label { display:block; font-weight:bold; margin-bottom:.3em; }",
@@ -1942,52 +1949,17 @@ function routeCards() {
 
 /* ---------- page builders (#49) ---------- */
 
-function grTab() {
-	if (state.groupsTab)
-		return state.groupsTab;
-	try {
-		return (localStorage.getItem('wanguard-gr-tab') == 'routes') ? 'routes' : 'groups';
-	}
-	catch (e) {
-		return 'groups';
-	}
-}
-
-function setGrTab(t) {
-	state.groupsTab = t;
-	try {
-		localStorage.setItem('wanguard-gr-tab', t);
-	}
-	catch (e) { /* storage unavailable */ }
-}
-
-function buildGrTabs() {
-	var bar = E('div', { 'class': 'wg-tabs', 'role': 'tablist' });
-	[ [ 'groups', _('Groups') ], [ 'routes', _('Routes') ] ].forEach(function(t) {
-		bar.appendChild(E('button', {
-			'class': 'wg-tab' + (grTab() == t[0] ? ' wg-tab-active' : ''),
-			'role': 'tab',
-			'data-wg': 'tab-' + t[0],
-			'click': ui.createHandlerFn(null, function() {
-				if (grTab() != t[0]) {
-					setGrTab(t[0]);
-					rebuildGroupsPage();
-				}
-			})
-		}, [ t[1] ]));
-	});
-	return bar;
-}
-
-/* one route card; detail = the Routes tab variant (state/device/RTT/
- * anchors/since lines), the groups-tab strip shows the compact form */
+/* one route card; detail = the expanded variant (state/device/RTT/anchors/
+ * since lines). #171: the Groups & Routes page is one page - the strip shows
+ * compact cards, a click opens the detail panel of that route under the
+ * strip (click again / Close folds it) */
 /* wanstatus prints RTT in seconds ("0.030"); people read milliseconds */
 function rttMs(s) {
 	var v = parseFloat(s);
 	return isNaN(v) ? s : '%d ms'.format(Math.round(v * 1000));
 }
 
-function routeCard(c, detail) {
+function routeCard(c, detail, selectable) {
 	var mark, markCls;
 	if (c.up === true) {
 		mark = '●'; markCls = 'wg-on';
@@ -2001,7 +1973,26 @@ function routeCard(c, detail) {
 	var markTitle = c.wstate ? _('watchdog: %s').format(c.wstate)
 		: (c.up === true ? _('iface up') : (c.up === false ? _('iface down') : _('state unknown')));
 	var typeLbl = (c.type == 'proxy') ? _('Proxy') : ((c.type == 'vpn') ? 'VPN' : 'WAN');
-	var card = E('div', { 'class': 'wg-rcard', 'data-wg': 'route-card', 'data-route': c.name }, [
+	var open = (selectable && state.routeOpen == c.name);
+	var toggle = function() {
+		state.routeOpen = (state.routeOpen == c.name) ? null : c.name;
+		rebuildGroupsPage();
+	};
+	var card = E('div', {
+		'class': 'wg-rcard' + (selectable ? ' wg-rcard-sel' : '') + (open ? ' wg-rcard-active' : '') + (detail ? ' wg-rcard-detail' : ''),
+		'data-wg': 'route-card', 'data-route': c.name,
+		'role': selectable ? 'button' : null,
+		'tabindex': selectable ? '0' : null,
+		'aria-expanded': selectable ? (open ? 'true' : 'false') : null,
+		'title': selectable ? _('Show route details') : null,
+		'click': selectable ? toggle : null,
+		'keydown': selectable ? function(ev) {
+			if (ev && (ev.key == 'Enter' || ev.key == ' ')) {
+				if (ev.preventDefault) ev.preventDefault();
+				toggle();
+			}
+		} : null
+	}, [
 		E('div', { 'class': 'wg-rcard-title' }, [
 			E('span', { 'class': markCls, 'title': markTitle }, [ mark + ' ' ]),
 			E('span', { 'class': 'wg-rcard-name' }, [ c.name ]),
@@ -2049,7 +2040,7 @@ function newRouteBtn() {
 	}, [ '+ ' + _('New route') ]);
 }
 
-function buildRoutesStrip(detail) {
+function buildRoutesStrip() {
 	var wrap = E('div', { 'class': 'wg-strip' });
 	wrap.appendChild(E('div', { 'class': 'wg-strip-h' }, [
 		E('h3', {}, [ _('Routes') ]), newRouteBtn()
@@ -2060,8 +2051,26 @@ function buildRoutesStrip(detail) {
 		strip.appendChild(E('div', { 'class': 'wg-hint' }, [
 			_('No egress interfaces found (no netifd dump and no groups yet).')
 		]));
-	cards.forEach(function(c) { strip.appendChild(routeCard(c, detail)); });
+	cards.forEach(function(c) { strip.appendChild(routeCard(c, false, true)); });
 	wrap.appendChild(strip);
+	var sel = cards.filter(function(c) { return c.name == state.routeOpen; })[0];
+	if (!sel)
+		state.routeOpen = null;   /* the route vanished (iface removed) */
+	else
+		wrap.appendChild(E('div', { 'class': 'wg-rdetail', 'data-wg': 'route-detail' }, [
+			E('div', { 'class': 'wg-rdetail-h' }, [
+				E('strong', {}, [ _('Route %s').format(sel.name) ]),
+				E('button', {
+					'class': 'btn cbi-button',
+					'data-wg': 'route-detail-close',
+					'click': function() { state.routeOpen = null; rebuildGroupsPage(); }
+				}, [ _('Close') ])
+			]),
+			routeCard(sel, true, false),
+			E('div', { 'class': 'wg-hint' }, [
+				_('Liveness, RTT and probe anchors come from wanguard wanstatus (the watchdog); up/down comes from the netifd dump.')
+			])
+		]));
 	return wrap;
 }
 
@@ -2138,16 +2147,7 @@ function buildGroupsTab() {
 	return E('div', {}, [
 		E('div', { 'class': 'wg-gtoolbar' }, [ search, newBtn ]),
 		table,
-		buildRoutesStrip(false)
-	]);
-}
-
-function buildRoutesTab() {
-	return E('div', {}, [
-		E('div', { 'class': 'wg-hint' }, [
-			_('Liveness, RTT and probe anchors come from wanguard wanstatus (the watchdog); up/down comes from the netifd dump.')
-		]),
-		buildRoutesStrip(true)
+		buildRoutesStrip()
 	]);
 }
 
@@ -2168,8 +2168,7 @@ function rebuildGroupsPage() {
 	if (!state.groupsRoot)
 		return;
 	state.groupsRoot.innerHTML = '';
-	state.groupsRoot.appendChild(buildGrTabs());
-	state.groupsRoot.appendChild(grTab() == 'routes' ? buildRoutesTab() : buildGroupsTab());
+	state.groupsRoot.appendChild(buildGroupsTab());
 	updateBoardFooter();
 }
 
@@ -4641,8 +4640,6 @@ return L.Class.extend({
 	groupMembersOf: groupMembersOf,
 	setGroupFilter: setGroupFilter,
 	groupMatches: groupMatches,
-	grTab: grTab,
-	setGrTab: setGrTab,
 	buildGroupsPage: buildGroupsPage,
 	rebuildGroupsPage: rebuildGroupsPage,
 	reloadGroupsPage: reloadGroupsPage,
