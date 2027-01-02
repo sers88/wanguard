@@ -94,8 +94,10 @@ return view.extend({
 					E('span', { 'class': 'wg-switch-track' }, []),
 					_('Online only')
 				]),
-				this._btnDevices,
-				this._btnAdd
+				this._btnDevices
+				/* #159: no "+ Add" here - the sidebar New group and the pane
+				 * "+ Add devices" already own both paths (showAddMenu stays for
+				 * the keyboard/tests) */
 			]),
 			wg.state.leasePanel = wg.buildLeasePanel({ collapsible: true }),
 			wg.state.boardWrap,

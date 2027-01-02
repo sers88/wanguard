@@ -41,10 +41,16 @@ return view.extend({
 			]).then(wg.rebuildDiagnosticsPage);
 		}, 15);
 
+		/* #159: the status line duplicated the four cards - the node stays
+		 * (detached) so the poll and the shared state keep their contract */
 		return E('div', {}, [
 			E('style', { 'type': 'text/css' }, [ wg.BOARD_CSS ]),
-			statusNode,
 			page
 		]);
-	}
+	},
+
+	/* #159: a read-only page - no Save / Save & Apply / Reset footer */
+	handleSaveApply: null,
+	handleSave: null,
+	handleReset: null
 });

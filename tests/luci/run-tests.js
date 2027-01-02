@@ -2838,14 +2838,14 @@ scenario('GN15 service health panel (#50)', 'lb2.uci', async (wg, tag) => {
 	await renderDiag(wg);
 	const txt = flat(wg.state.diagHolders.health);
 	ok(tag + ' wanguard row', txt.indexOf('Wanguard') !== -1 && txt.indexOf('Running') !== -1);
-	ok(tag + ' config Valid', txt.indexOf('Valid') !== -1);
+	ok(tag + ' #159 no Mihomo/Configuration rows (the cards own them)', txt.indexOf('Mihomo') === -1 && txt.indexOf('Configuration') === -1);
 	ok(tag + ' package version row', txt.indexOf('Package') !== -1 && txt.indexOf('1.8.1') !== -1);
 	RPC.canned['exec:/usr/bin/wanguard:diag health'] = { stdout: fixture('diag-health-bad.txt') };
 	await wg.diagnosticsLoad();
 	wg.rebuildDiagnosticsPage();
 	const bad = flat(wg.state.diagHolders.health);
-	ok(tag + ' stopped mihomo named', bad.indexOf('Stopped') !== -1);
-	ok(tag + ' invalid config + warning listed', bad.indexOf('Invalid') !== -1 && bad.indexOf('missing iface wan9') !== -1);
+	ok(tag + ' #159 stopped mihomo stays on its card, not here', bad.indexOf('Mihomo') === -1);
+	ok(tag + ' invalid config + warning listed', bad.indexOf('missing iface wan9') !== -1);
 });
 
 scenario('GN16 dump tabs: lazy load, copy, cache (#50)', 'lb2.uci', async (wg, tag) => {
