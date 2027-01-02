@@ -784,8 +784,12 @@ function load() {
 		callIfaceDump().catch(function() { return null; }),
 		callWanguard('/usr/bin/wanguard', [ 'devices' ]).catch(function() { return null; }),
 		callWanguard('/usr/bin/wanguard', [ 'grouplist' ]).catch(function() { return null; }),
-		callWanguard('/usr/bin/wanguard', [ 'wanstatus' ]).catch(function() { return null; })
+		callWanguard('/usr/bin/wanguard', [ 'wanstatus' ]).catch(function() { return null; }),
+		/* #158: mihomo liveness for the routes strip (same source as Diagnostics) */
+		callWanguard('/usr/bin/wanguard', [ 'diag', 'health' ]).catch(function() { return null; })
 	]).then(function(data) {
+		var hh = parseDiagHealth((data[7] && data[7].stdout) || '');
+		state.mihomoSvc = hh ? hh.mihomo : null;
 		state.leases = parseLeases(data[1] || '');
 
 		parseStatus(data[2]);
@@ -813,7 +817,9 @@ function load() {
 				if (!i || !i.interface)
 					return;
 				state.ifaceProto[i.interface] = i.proto || '';
-				state.allIfaces.push({ name: i.interface, up: !!i.up, proto: i.proto || '' });
+				state.allIfaces.push({ name: i.interface, up: !!i.up, proto: i.proto || '',
+					/* #158: an egress owns a default route; LAN segments do not */
+					defroute: (i.route || []).some(function(r) { return r && r.target == '0.0.0.0' && r.mask == 0; }) });
 				if (i.up)
 					state.ifaces.push(i.interface);
 			});
@@ -1840,8 +1846,20 @@ function routeCards() {
 			window: (w.window && w.window != '-') ? w.window : ''
 		});
 	};
+	/* #158: only egress targets are routes - an iface a group points at,
+	 * a watched WAN, a wireguard tunnel or one holding a default route.
+	 * LAN segments (lan/guest/isolated) and a pptp/pppoe underlay without
+	 * a default route are not places to send a group's traffic. */
+	var referenced = {};
+	(uci.sections('wanguard', 'group') || []).forEach(function(g) {
+		if (g.iface)
+			referenced[g.iface] = 1;
+		listOpt(g['.name'], 'member_iface').forEach(function(m) { referenced[m] = 1; });
+	});
 	(state.allIfaces || []).forEach(function(i) {
 		if (i.name == 'loopback' || seen[i.name])
+			return;
+		if (!(referenced[i.name] || wan[i.name] || i.proto == 'wireguard' || i.defroute))
 			return;
 		seen[i.name] = true;
 		push(i.name, (i.proto == 'wireguard') ? 'vpn' : 'wan', !!i.up);
@@ -1867,7 +1885,8 @@ function routeCards() {
 		return g.type == 'proxy';
 	});
 	if (hasProxy)
-		push('mihomo', 'proxy', null);
+		push('mihomo', 'proxy', (state.mihomoSvc == 'running') ? true
+			: ((state.mihomoSvc == 'stopped' || state.mihomoSvc == 'dead') ? false : null));
 	return cards;
 }
 

@@ -1706,7 +1706,13 @@ scenario('G2 routeCards (#49)', 'board47.uci', async (wg, tag) => {
 	const cards = wg.routeCards();
 	assertEq(tag + ' dump ifaces (sorted) + wanstatus-only + mihomo last',
 		cards.map((c) => c.name).join(','),
-		'lan,wan1,wan1-dev,wan2,wan2-dev,wg_vpn,mihomo', cards.map((c) => c.name).join(','));
+		'wan1,wan1-dev,wan2,wan2-dev,wg_vpn,mihomo', cards.map((c) => c.name).join(','));
+	/* #158: a LAN segment (no group ref, no default route, not watched) is not a route */
+	ok(tag + ' #158 lan is not a route card', !cards.some((c) => c.name == 'lan'));
+	wg.state.mihomoSvc = 'running';
+	assertEq(tag + ' #158 mihomo liveness from diag health', wg.routeCards().filter((c) => c.name == 'mihomo')[0].up, true);
+	wg.state.mihomoSvc = null;
+	assertEq(tag + ' #158 mihomo unknown without health', wg.routeCards().filter((c) => c.name == 'mihomo')[0].up, null);
 	assertEq(tag + ' wireguard -> vpn', cards.filter((c) => c.name == 'wg_vpn')[0].type, 'vpn');
 	assertEq(tag + ' plain iface -> wan', cards.filter((c) => c.name == 'wan1')[0].type, 'wan');
 	assertEq(tag + ' mihomo card (proxy group exists)', cards.filter((c) => c.name == 'mihomo')[0].type, 'proxy');
