@@ -150,7 +150,7 @@ function findCol(root, group) {
 	(function walk(n) {
 		if (out)
 			return;
-		if (n.tag === 'div' && n.attrs['data-group'] === group && (n.attrs.class || '').includes('wg-col')) {
+		if (n.tag === 'div' && n.attrs['data-group'] === group && /(^| )(wg-col|wg-gitem)( |$)/.test(n.attrs.class || '')) {
 			out = n;
 			return;
 		}
@@ -173,8 +173,27 @@ function colParts(col) {
 		title: t ? flat(t) : '',
 		sub: s ? flat(s) : '',
 		chip: ch ? flat(ch) : '',
-		cards: col.children[1].children
+		cards: (col.children[1] && col.children[1].children) || []
 	};
+}
+
+/* board 3.0: open a group in the pane and return its cards */
+function findPane(root) {
+	let out = null;
+	(function walk(n) {
+		if (out || !n) return;
+		if (n.attrs && (n.attrs.class || '') === 'wg-pane') { out = n; return; }
+		(n.children || []).forEach(walk);
+	})(root);
+	return out;
+}
+function paneCards(wg, group) {
+	if (group !== undefined)
+		wg.selectGroup(group);
+	const pane = findPane(wg.state.boardWrap);
+	if (!pane) return [];
+	const grid = pane.children.find(function(c) { return c.attrs && (c.attrs.class || '').indexOf('wg-grid') !== -1; });
+	return grid ? grid.children.filter(function(c) { return c.attrs && (c.attrs.class || '').indexOf('wg-card') !== -1; }) : [];
 }
 
 /* ---------- stubbed LuCI globals ---------- */
@@ -663,7 +682,8 @@ scenario('J10 board build (#47 layout)', 'lb2.uci', async (wg, tag) => {
 	assertEq(tag + ' lb title', lb.title, 'lb — LB');
 	assertEq(tag + ' lb sub (device count)', lb.sub, '1 device');
 	assertEq(tag + ' lb chip (member summary)', lb.chip, 'wan1+wan2 · LB');
-	assertEq(tag + ' lb card mac', lb.cards[0] && lb.cards[0].attrs['data-mac'], 'aa:bb:cc:dd:ee:55');
+	const lbc = paneCards(wg, 'lb');
+	assertEq(tag + ' lb card mac', lbc[0] && lbc[0].attrs['data-mac'], 'aa:bb:cc:dd:ee:55');
 
 	const a = colParts(findCol(root, 'a'));
 	assertEq(tag + ' direct column title unchanged', a.title, 'a — wan3');
@@ -871,14 +891,14 @@ scenario('M4 board card TYPE icon (#43)', 'meta.uci', async (wg, tag) => {
 	await ov.load();
 	const root = await ov.render();
 
-	const card = findCol(root, 'lb').children[1].children[0];
+	const card = paneCards(wg, 'lb')[0];
 	const row = card.children[0];
 	const icon = row.children[0];
 	ok(tag + ' icon span present', !!icon && (icon.attrs.class || '') === 'wg-type wg-type-phone', icon && icon.attrs);
 	ok(tag + ' icon carries the svg markup', (icon.innerHTML || '').indexOf('<svg') === 0, icon.innerHTML);
 	assertEq(tag + ' icon tooltip names the type', icon.attrs.title, ('type: %s').replace('%s', 'phone'));
 
-	const ucard = findCol(root, '').children[1].children[0];
+	const ucard = paneCards(wg, '')[0];
 	const uicon = ucard.children[0].children[0];
 	ok(tag + ' generic icon for the unassigned device',
 		(uicon.attrs.class || '').indexOf('wg-type-generic') !== -1, uicon.attrs);
@@ -891,7 +911,7 @@ scenario('M4b no TYPE column -> no icons', 'lb2.uci', async (wg, tag) => {
 	const ov = loadView('overview', wg);
 	await ov.load();
 	const root = await ov.render();
-	const card = findCol(root, 'lb').children[1].children[0];
+	const card = paneCards(wg, 'lb')[0];
 	const row = card.children[0];
 	ok(tag + ' no icon node in the card row',
 		!row.children.some(function(c) { return c.attrs && (c.attrs.class || '').indexOf('wg-type') !== -1; }));
@@ -1274,7 +1294,7 @@ scenario('B3 route chips (#47)', 'board47.uci', async (wg, tag) => {
 scenario('B4 card layout (#47)', 'board47.uci', async (wg, tag) => {
 	cannedBoard47();
 	const r = await renderBoard47(wg);
-	const card = findCol(r.root, 'work').children[1].children[0];
+	const card = paneCards(wg, 'work')[0];
 	const row = card.children[0];
 	ok(tag + ' row = icon | main | menu', row.children.length === 3, row.children.length);
 	const main = row.children[1];
@@ -1299,7 +1319,7 @@ scenario('B5 Unassigned column (#47)', 'board47.uci', async (wg, tag) => {
 	assertEq(tag + ' count', u.sub, '1 device');
 	assertEq(tag + ' no route chip', u.chip, '');
 	const board = (function walk(nod) {
-		if (nod.attrs && (nod.attrs.class || '') === 'wg-board') return nod;
+		if (nod.attrs && (nod.attrs.class || '') === 'wg-side') return nod;
 		const kids = nod.children || [];
 		for (let i = 0; i < kids.length; i++) {
 			const x = walk(kids[i]);
@@ -1309,7 +1329,7 @@ scenario('B5 Unassigned column (#47)', 'board47.uci', async (wg, tag) => {
 	})(r.root);
 	ok(tag + ' board node found', !!board);
 	assertEq(tag + ' column order (groups, Unassigned, tile)',
-		board.children.map(function(c) {
+		board.children.filter(function(c) { return c.attrs && /wg-gitem|wg-newgroup/.test(c.attrs.class || ''); }).map(function(c) {
 			return (c.attrs && c.attrs['data-group'] != null) ? c.attrs['data-group'] : '<new>';
 		}).join('|'),
 		'home|lbx|work|media||<new>');
@@ -1347,8 +1367,7 @@ scenario('B7 pending pill honesty through apply (#47)', 'board47.uci', async (wg
 	const r = await renderBoard47(wg);
 	const pill = function() { return flat(wg.state.footerNode.children[1]); };
 	const inCol = function(grp, mac) {
-		const col = findCol(wg.state.boardWrap, grp);
-		return !!col && col.children[1].children.some(function(c) { return c.attrs['data-mac'] === mac; });
+		return paneCards(wg, grp).some(function(c) { return c.attrs['data-mac'] === mac; });
 	};
 	ok(tag + ' clean start', pill().indexOf('No pending changes') !== -1);
 	UCI.apply = function() { return Promise.reject(new Error('apply down')); };
@@ -1366,9 +1385,14 @@ scenario('B8 column add -> lease preselect (#47)', 'board47.uci', async (wg, tag
 	RPC.canned['read:'] = '1699900000 aa:bb:cc:dd:ee:77 192.168.200.77 new-guest 01:22:33:44:55:66';
 	const r = await renderBoard47(wg);
 	ok(tag + ' lease panel present', !!wg.state.leasePanel);
-	const col = findCol(r.root, 'work');
-	const addBtn = col.children[2].children[0];
-	ok(tag + ' add button class', (addBtn.attrs.class || '') === 'wg-add-devices', addBtn.attrs.class);
+	wg.selectGroup('work');
+	const addBtn = (function walk(nod) {
+		if (nod.attrs && (nod.attrs.class || '').indexOf('wg-add-devices') !== -1) return nod;
+		const kids = nod.children || [];
+		for (let i = 0; i < kids.length; i++) { const x = walk(kids[i]); if (x) return x; }
+		return null;
+	})(findPane(wg.state.boardWrap));
+	ok(tag + ' add button in the pane header', !!addBtn);
 	addBtn.listeners['click'][0]();
 	const sel = (function walk(nod) {
 		if (nod.attrs && nod.attrs['data-wg'] === 'lease-group') return nod;
@@ -1434,6 +1458,106 @@ scenario('B9 Devices link / +Add / New group navigation (#20/#47/#48)', 'board47
 	ok(tag + ' New group tile present', !!tile);
 	tile.children[0].listeners['click'][0]();
 	assertEq(tag + ' tile -> groups page', global.location.href, '/admin/network/wanguard/groups');
+});
+
+/* board 3.0: group sidebar + single device pane, multi-select moves */
+function findByCls(root, cls) {
+	let out = null;
+	(function walk(n) {
+		if (out || !n) return;
+		if (n.attrs && (' ' + (n.attrs.class || '') + ' ').indexOf(' ' + cls + ' ') !== -1) { out = n; return; }
+		(n.children || []).forEach(walk);
+	})(root);
+	return out;
+}
+function cardCheck(card) {
+	return card.children.find(function(c) { return c.attrs && (c.attrs.class || '') === 'wg-card-check'; });
+}
+function twoInHome47() {
+	UCI.set('wanguard', 'anon_member_2', 'group', 'home');
+	UCI.commit();
+}
+
+scenario('B10 sidebar selects the pane group (board 3.0)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	localStorageStub.removeItem && localStorageStub.removeItem('wanguard-active-group');
+	wg.state.activeGroup = null;
+	const r = await renderBoard47(wg);
+	assertEq(tag + ' first group opens by default', findPane(wg.state.boardWrap).attrs['data-group'], 'home');
+	assertEq(tag + ' pane shows only its group', paneCards(wg).map(function(c) { return c.attrs['data-mac']; }).join(','), 'aa:bb:cc:dd:ee:01');
+	findCol(wg.state.boardWrap, 'work').listeners['click'][0]({});
+	assertEq(tag + ' click switches the pane', findPane(wg.state.boardWrap).attrs['data-group'], 'work');
+	assertEq(tag + ' other group cards', paneCards(wg).map(function(c) { return c.attrs['data-mac']; }).join(','), 'aa:bb:cc:dd:ee:02');
+	ok(tag + ' active item highlighted', (findCol(wg.state.boardWrap, 'work').attrs.class || '').indexOf('wg-active') !== -1);
+	assertEq(tag + ' choice remembered', localStorageStub.getItem('wanguard-active-group'), 'work');
+	assertEq(tag + ' sidebar counter badge', flat(findByCls(findCol(wg.state.boardWrap, 'home'), 'wg-gcount')), '1');
+	assertEq(tag + ' unassigned pane', paneCards(wg, '').map(function(c) { return c.attrs['data-mac']; }).join(','), 'aa:bb:cc:dd:ee:99');
+});
+
+scenario('B11 multi-select + one apply, pane stays (board 3.0)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	const r = await renderBoard47(wg);
+	twoInHome47();
+	let cards = paneCards(wg, 'home');
+	assertEq(tag + ' two devices in home', cards.length, 2);
+	ok(tag + ' no bar without a selection', !findByCls(wg.state.boardWrap, 'wg-selbar'));
+	cardCheck(cards[0]).listeners['change'][0]({ target: { checked: true } });
+	cards = paneCards(wg);
+	cardCheck(cards[1]).listeners['change'][0]({ target: { checked: true } });
+	const bar = findByCls(wg.state.boardWrap, 'wg-selbar');
+	ok(tag + ' selection bar shows the count', !!bar && flat(bar).indexOf('2 selected') !== -1, bar && flat(bar));
+	ok(tag + ' picked cards marked', paneCards(wg).every(function(c) { return c.classList.contains('wg-picked'); }));
+	let applies = 0;
+	UCI.apply = function() { applies++; UCI.commit(); return Promise.resolve(); };
+	findByCls(bar, 'wg-selbar-move').listeners['click'][0]();
+	ok(tag + ' Move to opens the group menu', !!ui._modal && ui._modal[0].indexOf('2 selected') !== -1, ui._modal && ui._modal[0]);
+	const btn = (ui._modal[1].children || []).find(function(c) { return c.tag === 'button' && flat(c).indexOf('Move to work') === 0; });
+	ok(tag + ' menu lists the target group', !!btn);
+	await btn.listeners['click'][0]();
+	await new Promise(function(res) { setTimeout(res, 0); });
+	assertEq(tag + ' one apply for the whole selection', applies, 1);
+	assertEq(tag + ' pane stays on the source group', findPane(wg.state.boardWrap).attrs['data-group'], 'home');
+	assertEq(tag + ' moved devices left the pane', paneCards(wg).length, 0);
+	assertEq(tag + ' selection cleared', Object.keys(wg.state.boardSel).length, 0);
+	assertEq(tag + ' both landed in work', paneCards(wg, 'work').length, 2);
+});
+
+scenario('B12 drag payload carries the selection (board 3.0)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	const r = await renderBoard47(wg);
+	twoInHome47();
+	let cards = paneCards(wg, 'home');
+	assertEq(tag + ' unselected card drags alone', wg.dragPayload('aa:bb:cc:dd:ee:01'), 'aa:bb:cc:dd:ee:01');
+	wg.toggleBoardSel('aa:bb:cc:dd:ee:01', true);
+	wg.toggleBoardSel('aa:bb:cc:dd:ee:02', true);
+	assertEq(tag + ' selected card drags the selection', wg.dragPayload('aa:bb:cc:dd:ee:02').split(',').sort().join(','), 'aa:bb:cc:dd:ee:01,aa:bb:cc:dd:ee:02');
+	let applies = 0;
+	UCI.apply = function() { applies++; UCI.commit(); return Promise.resolve(); };
+	const target = findCol(wg.state.boardWrap, 'media');
+	await target.listeners['drop'][0]({ preventDefault: function() {}, dataTransfer: { getData: function() { return 'aa:bb:cc:dd:ee:01,aa:bb:cc:dd:ee:02'; } } });
+	await new Promise(function(res) { setTimeout(res, 0); });
+	assertEq(tag + ' drop = one apply', applies, 1);
+	assertEq(tag + ' pane still on home, now empty', findPane(wg.state.boardWrap).attrs['data-group'] + ':' + paneCards(wg).length, 'home:0');
+	assertEq(tag + ' devices are in media', paneCards(wg, 'media').length, 2);
+	assertEq(tag + ' shift-click toggles instead of the menu', (function() {
+		const c = paneCards(wg)[0];
+		c.listeners['click'][0]({ shiftKey: true });
+		return (ui._modal ? 'menu' : '') + Object.keys(wg.state.boardSel).length;
+	})(), '1');
+});
+
+scenario('B13 search spans all groups (board 3.0)', 'board47.uci', async (wg, tag) => {
+	cannedBoard47();
+	const r = await renderBoard47(wg);
+	wg.selectGroup('home');
+	wg.setFilter('192.168.200');
+	refilter47(wg);
+	assertEq(tag + ' search pane', findPane(wg.state.boardWrap).attrs['data-group'], '*');
+	assertEq(tag + ' matches from every group', paneCards(wg).length, 3);
+	ok(tag + ' card names its group', flat(paneCards(wg)[0]).indexOf('Home') !== -1 || flat(paneCards(wg)[1]).indexOf('Home') !== -1);
+	wg.setFilter('');
+	refilter47(wg);
+	assertEq(tag + ' cleared search -> group again', findPane(wg.state.boardWrap).attrs['data-group'], 'home');
 });
 
 /* #74: the DRIFT banner (built by buildBoard) used to be stale until a
@@ -2384,7 +2508,7 @@ scenario('S4 table + board chips (#121, #142)', 'board47.uci', async (wg, tag) =
 		}));
 	/* the overview board card carries the chip too */
 	const b = await renderBoard47(wg);
-	const col = findCol(wg.state.boardWrap, 'home');
+	const col = findPane((paneCards(wg, 'home'), wg.state.boardWrap));
 	ok(tag + ' board card chip', (function walk(n) {
 		if (n.attrs && (n.attrs.class || '') === 'wg-segchip')
 			return true;
@@ -2812,7 +2936,7 @@ async function demo() {
 	for (const g of [ 'a', 'lb', '' ]) {
 		const p = colParts(findCol(root, g));
 		console.log('  [' + p.title + ']  {' + p.sub + '}');
-		p.cards.forEach((c) => console.log('      card ' + c.attrs['data-mac']));
+		paneCards(wg, g).forEach((c) => console.log('      card ' + c.attrs['data-mac']));
 	}
 	console.log('  group modal (lb): member_iface=' +
 		JSON.stringify(UCI.get('wanguard', 'lb', 'member_iface')) +

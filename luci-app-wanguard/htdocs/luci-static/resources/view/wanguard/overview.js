@@ -101,7 +101,7 @@ return view.extend({
 			wg.state.boardWrap,
 			E('div', { 'class': 'wg-hint' }, [
 				wg.uiIcon('move'),
-				_('Drag devices between groups, or tap a card for the move menu.')
+				_('Tick cards to pick several, then drag them onto a group on the left or use Move to. Tap a card for its own menu.')
 			]),
 			wg.buildBoardFooter()
 		]);
