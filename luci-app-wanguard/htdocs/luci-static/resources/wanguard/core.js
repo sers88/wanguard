@@ -1063,11 +1063,43 @@ function routeChip(g) {
 /* pending staged-UCI changes (honest footer pill, #47): LuCI stages
  * client-side, uci.changes() is the same source the "Unsaved Changes"
  * badge uses; 0 when the API is unavailable (degraded/old LuCI) */
+/* #170: real LuCI uci.changes() is an rpc (Promise of { conf: [...] }),
+ * not an array - the pill read 0 forever. Count = client-side staged
+ * (uci.state, not yet saved) + the server-side delta (saved, not applied),
+ * the latter fetched async and cached; a sync array (old API / harness)
+ * is still read directly. */
+var pendingFetch = { busy: false, at: 0 };
+function localPendingCount() {
+	var st = uci.state || {};
+	var n = 0;
+	[ 'creates', 'deletes' ].forEach(function(k) {
+		n += Object.keys((st[k] || {}).wanguard || {}).length;
+	});
+	var ch = (st.changes || {}).wanguard || {};
+	Object.keys(ch).forEach(function(sid) { n += Object.keys(ch[sid] || {}).length; });
+	return n;
+}
 function pendingCount() {
 	try {
 		if (typeof uci.changes == 'function') {
-			var c = uci.changes('wanguard');
-			return (c && c.length) ? c.length : 0;
+			var now = Date.now();
+			if (!pendingFetch.busy && now - pendingFetch.at > 3000) {
+				var c = uci.changes('wanguard');
+				if (c && typeof c.then == 'function') {
+					pendingFetch.busy = true;
+					c.then(function(res) {
+						var prev = state.serverPending;
+						state.serverPending = ((res && res.wanguard) || []).length;
+						pendingFetch.busy = false;
+						pendingFetch.at = Date.now();
+						if (state.serverPending !== prev)
+							updateBoardFooter();
+					}, function() { pendingFetch.busy = false; pendingFetch.at = Date.now(); });
+				}
+				else
+					return (c && c.length) ? c.length : 0;
+			}
+			return localPendingCount() + (state.serverPending || 0);
 		}
 	}
 	catch (e) {}
@@ -1109,7 +1141,16 @@ function updateBoardFooter() {
 		'title': drift ? state.statusText : '',
 		'role': clickable ? 'button' : null,
 		/* #159: the pill IS the Save & Apply (no second button needed) */
-		'click': clickable ? function() { host.handleSaveApply(null, 'apply'); } : null }, [
+		'click': clickable ? function() {
+			/* local staged edits must reach the server delta before apply */
+			Promise.resolve(localPendingCount() ? uci.save() : null).then(function() {
+				return host.handleSaveApply(null, 'apply');
+			}).then(function() {
+				state.serverPending = 0;
+				pendingFetch.at = 0;
+				updateBoardFooter();
+			});
+		} : null }, [
 		E('span', { 'class': 'wg-dot' }, []), ' ', pill.label
 	]));
 }
